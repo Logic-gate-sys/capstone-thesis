@@ -3,9 +3,10 @@ package events
 type Actions string
 
 const (
-	ActionDownload Actions = "download_model"
-	ActionSearch   Actions = "search_models"
-	ActionCancel   Actions = "cancel_download"
+	ActionDownload       Actions = "download_model"
+	ActionSearch         Actions = "search_models"
+	ActionCancel         Actions = "cancel_download"
+	ActionInspectDataset Actions = "inspect_dataset"
 )
 
 type JobPayload struct {

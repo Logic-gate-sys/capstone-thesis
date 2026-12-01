@@ -2,11 +2,10 @@ import hashlib
 import io
 import os
 import shutil
-import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
-from threading import Event
+from threading import Event, Lock
 from typing import Any
 
 _HUB_TIMEOUT_SECONDS = 5
@@ -16,6 +15,7 @@ from huggingface_hub import HfApi, snapshot_download
 from huggingface_hub.utils import tqdm as hub_tqdm
 
 
+# Custom error for cancelled downloads
 class DownloadCancelled(Exception):
     pass
 
@@ -24,72 +24,73 @@ def _compute_dir_checksum(
     directory: Path,
     progress_fn: Callable[[int, int], None] | None = None,
 ) -> str:
-    """Computes a deterministic SHA-256 digest over sorted relative file paths and sizes/hashes."""
+    """Hash sorted relative paths and file contents, reporting byte progress."""
     hasher = hashlib.sha256()
-    files = sorted([p for p in directory.rglob("*") if p.is_file()])
+    files = sorted(path for path in directory.rglob("*") if path.is_file())
     total_bytes = sum(path.stat().st_size for path in files)
     processed_bytes = 0
-    if progress_fn:
+    if progress_fn is not None:
         progress_fn(processed_bytes, total_bytes)
 
     for file_path in files:
         rel_path = file_path.relative_to(directory).as_posix()
         hasher.update(rel_path.encode("utf-8"))
-        with open(file_path, "rb") as f:
-            while chunk := f.read(1024 * 1024):
+        with file_path.open("rb") as file:
+            while chunk := file.read(1024 * 1024):
                 hasher.update(chunk)
                 processed_bytes += len(chunk)
-                if progress_fn:
+                if progress_fn is not None:
                     progress_fn(processed_bytes, total_bytes)
 
-    if progress_fn:
+    if progress_fn is not None:
         progress_fn(processed_bytes, total_bytes)
     return hasher.hexdigest()
 
 
-class _DownloadProgress:
-    def __init__(
-        self,
-        job_id: str,
-        emit_fn: Callable[..., None],
-        total_bytes: int | None,
-        cancel_event: Event | None = None,
-    ) -> None:
-        self.job_id = job_id
-        self.emit_fn = emit_fn
-        self.total_bytes = total_bytes
-        self.cancel_event = cancel_event
-        self._lock = threading.Lock()
-        self._last_emit = 0.0
-        self._last_percent: dict[str, float] = {}
+ProgressReporter = Callable[..., None]
 
-    def report(
-        self,
+
+def _create_progress_reporter(
+    job_id: str,
+    emit_fn: Callable[..., None],
+    cancel_event: Event | None,
+) -> tuple[ProgressReporter, Callable[[int | None], None]]:
+    total_bytes: int | None = None
+    last_emit = 0.0
+    last_percent: dict[str, float] = {}
+    lock = Lock()
+
+    def set_total_bytes(value: int | None) -> None:
+        nonlocal total_bytes
+        total_bytes = value
+
+    def report_progress(
         phase: str,
         completed_bytes: int,
-        total_bytes: int | None = None,
+        phase_total_bytes: int | None = None,
         *,
         force: bool = False,
         message: str | None = None,
     ) -> None:
-        if self.cancel_event and self.cancel_event.is_set():
+        nonlocal last_emit
+        if cancel_event is not None and cancel_event.is_set():
             raise DownloadCancelled("Download cancelled by user.")
 
-        total = self.total_bytes if total_bytes is None else total_bytes
+        total = total_bytes if phase_total_bytes is None else phase_total_bytes
         completed = max(0, completed_bytes)
         percent = min(100, round(completed / total * 100, 1)) if total else None
         now = time.monotonic()
 
-        with self._lock:
-            last_percent = self._last_percent.get(phase, -1)
-            percent_changed = percent is not None and percent >= last_percent + 1
-            heartbeat_due = now - self._last_emit >= 1
+        with lock:
+            last_phase_percent = last_percent.get(phase, -1)
+            percent_changed = percent is not None and percent >= last_phase_percent + 1
+            heartbeat_due = now - last_emit >= 1
             if not (force or percent_changed or heartbeat_due):
                 return
 
-            self._last_emit = now
+            last_emit = now
             if percent is not None:
-                self._last_percent[phase] = percent
+                last_percent[phase] = percent
 
         if message is None:
             message = (
@@ -97,9 +98,9 @@ class _DownloadProgress:
                 if total
                 else f"{phase.capitalize()}: {completed:,} bytes"
             )
-        self.emit_fn(
+        emit_fn(
             "progress",
-            self.job_id,
+            job_id,
             phase=phase,
             percent=percent,
             bytes_completed=completed,
@@ -107,8 +108,12 @@ class _DownloadProgress:
             message=message,
         )
 
+    return report_progress, set_total_bytes
 
-def _model_total_bytes(repo_id: str, revision: str | None, token: str | None) -> int | None:
+
+def _model_total_bytes(
+    repo_id: str, revision: str | None, token: str | None
+) -> int | None:
     info = HfApi(token=token).model_info(
         repo_id,
         revision=revision,
@@ -121,27 +126,47 @@ def _model_total_bytes(repo_id: str, revision: str | None, token: str | None) ->
     return sum(sizes)
 
 
-def _progress_tqdm_class(progress: _DownloadProgress) -> type:
+def _progress_tqdm_class(report_progress: ProgressReporter) -> type:
+    # Hugging Face requires a tqdm subclass; keep the adapter separate from download logic.
     class DownloadProgressTqdm(hub_tqdm):
         def __init__(self, *args: Any, **kwargs: Any) -> None:
             desc = str(kwargs.get("desc", ""))
-            self._reports_download = (
-                kwargs.get("unit") == "B" and desc.startswith("Reconstructing")
+            self._reports_download = kwargs.get("unit") == "B" and desc.startswith(
+                "Reconstructing"
             )
             kwargs["file"] = io.StringIO()
             kwargs["disable"] = False
             super().__init__(*args, **kwargs)
 
-        def update(self, n: int | float = 1) -> bool | None:
+        def update(self, n: float = 1) -> bool | None:
             result = super().update(n)
             if self._reports_download:
-                progress.report("download", int(self.n))
+                report_progress("download", int(self.n))
             return result
 
     return DownloadProgressTqdm
 
 
-def handle_search(job_id: str, config: dict[str, Any], emit_fn: Callable[..., None]) -> None:
+def _search_result(model: Any, fallback_library: str | None) -> dict[str, Any]:
+    last_modified = getattr(model, "last_modified", None)
+    return {
+        "repo_id": model.id,
+        "author": getattr(model, "author", None),
+        "family": getattr(model, "family", None),
+        "revision": getattr(model, "revision", None),
+        "downloads": getattr(model, "downloads", 0) or 0,
+        "likes": getattr(model, "likes", 0) or 0,
+        "size": getattr(model, "size", 0) or 0,
+        "pipeline_tag": getattr(model, "pipeline_tag", None),
+        "tags": getattr(model, "tags", []) or [],
+        "library_name": getattr(model, "library_name", "") or fallback_library,
+        "last_modified": str(last_modified) if last_modified else None,
+    }
+
+
+def handle_search(
+    job_id: str, config: dict[str, Any], emit_fn: Callable[..., None]
+) -> None:
     """Searches Hugging Face Hub models by query, architecture/task tags, and library."""
     query: str | None = config.get("query")
     pipeline_tag: str | None = config.get("pipeline_tag")
@@ -154,33 +179,14 @@ def handle_search(job_id: str, config: dict[str, Any], emit_fn: Callable[..., No
         progress=0.1,
         message=f"Querying Hugging Face Hub (query={query!r}, tag={pipeline_tag!r})...",
     )
-
-    api = HfApi()
-    models = api.list_models(
+    hub_models = HfApi().list_models(
         search=query,
         filter=pipeline_tag,
         sort="downloads",
         limit=limit,
         full=False,
     )
-    results: list[dict[str, Any]] = [
-        {
-            "repo_id": m.id,
-            "author": getattr(m, "author", None),
-            "family": getattr(m,"family", None),
-            "revision": getattr(m, "revision", None),
-            "downloads": getattr(m, "downloads", 0) or 0,
-            "likes": getattr(m, "likes", 0) or 0,
-            "size": getattr(m, "size", 0) or 0,
-            "pipeline_tag": getattr(m, "pipeline_tag", None),
-            "tags": getattr(m, "tags", []) or [],
-            "library_name": getattr(m, "library_name", "") or library,
-            "last_modified": str(m.last_modified)
-            if getattr(m, "last_modified", None)
-            else None,
-        }
-        for m in models
-    ]
+    results = [_search_result(model, library) for model in hub_models]
 
     emit_fn(
         "progress",
@@ -224,9 +230,13 @@ def handle_download(
     target_dir = Path(save_dir) / model_dir
     target_dir.mkdir(parents=True, exist_ok=True)
 
-    progress = _DownloadProgress(job_id, emit_fn, None, cancel_event)
+    report_progress, set_total_bytes = _create_progress_reporter(
+        job_id,
+        emit_fn,
+        cancel_event,
+    )
     try:
-        progress.report(
+        report_progress(
             "resolving",
             0,
             force=True,
@@ -234,11 +244,11 @@ def handle_download(
         )
         try:
             total_bytes = _model_total_bytes(repo_id, revision, token)
-        except Exception:
+        except Exception as e:
             total_bytes = None
 
-        progress.total_bytes = total_bytes
-        progress.report(
+        set_total_bytes(total_bytes)
+        report_progress(
             "download",
             0,
             force=True,
@@ -255,10 +265,10 @@ def handle_download(
             local_dir=str(target_dir),
             token=token,
             etag_timeout=_HUB_TIMEOUT_SECONDS,
-            tqdm_class=_progress_tqdm_class(progress),
+            tqdm_class=_progress_tqdm_class(report_progress),
         )
 
-        progress.report(
+        report_progress(
             "checksum",
             0,
             0,
@@ -267,7 +277,7 @@ def handle_download(
         )
         checksum = _compute_dir_checksum(
             Path(downloaded_path),
-            progress_fn=lambda completed, total: progress.report(
+            progress_fn=lambda completed, total: report_progress(
                 "checksum",
                 completed,
                 total,

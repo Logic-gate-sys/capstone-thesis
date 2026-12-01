@@ -1,10 +1,10 @@
 import { useEffect, type CSSProperties, type ReactNode } from 'react'
 import { Window } from '@wailsio/runtime'
 import {BarChart3, Boxes, CircleHelp, Database, FlaskConical, LayoutDashboard, PanelLeftClose, PanelLeftOpen,
-  Plus, Settings, X} from 'lucide-react'
+  Settings, X} from 'lucide-react'
 import { appConfig, type View } from '../config'
 import { useAppDispatch, useAppSelector } from '../hooks'
-import { setMaximized, setNewExperimentOpen, setSidebarResizing, setSidebarWidth, setView, toggleSidebar } from '../redux_store/store'
+import { setMaximized, setSidebarResizing, setSidebarWidth, setView, toggleSidebar } from '../redux_store/store'
 
 const icons = {
   overview: LayoutDashboard,
@@ -17,7 +17,6 @@ const icons = {
 export function LayoutShell({ children }: { children: ReactNode }) {
   const dispatch = useAppDispatch()
   const view = useAppSelector((state) => state.ui.view)
-  const newExperimentOpen = useAppSelector((state) => state.ui.newExperimentOpen)
   const sidebarCollapsed = useAppSelector((state) => state.ui.sidebarCollapsed)
   const sidebarWidth = useAppSelector((state) => state.ui.sidebarWidth)
   const sidebarResizing = useAppSelector((state) => state.ui.sidebarResizing)
@@ -45,8 +44,8 @@ export function LayoutShell({ children }: { children: ReactNode }) {
   const contentColumns = sidebarCollapsed ? '72px 1fr' : `${sidebarWidth}px 1fr`
 
   return (
-    <div className="h-dvh min-h-0 min-w-0 overflow-hidden bg-[#eef0f4] p-[clamp(6px,0.75vw,14px)] text-[#25283a]">
-      <div className="grid h-full w-full grid-rows-[44px_1fr] overflow-hidden rounded-[clamp(16px,1.55vw,28px)] border border-[#d9dde6] bg-[#f7f8fa] shadow-[0_24px_70px_rgba(37,40,58,.16),0_2px_0_rgba(255,255,255,.95)_inset,0_-1px_0_rgba(37,40,58,.04)_inset]">
+    <div className="h-dvh w-full min-h-0 min-w-0 overflow-hidden bg-[#eef0f4] p-[clamp(4px,0.45vw,8px)] text-[#25283a]">
+      <div className="grid h-full w-full grid-rows-[44px_1fr] overflow-hidden rounded-[clamp(14px,1.2vw,22px)] border border-[#d9dde6] bg-[#f7f8fa] shadow-[0_24px_70px_rgba(37,40,58,.16),0_2px_0_rgba(255,255,255,.95)_inset,0_-1px_0_rgba(37,40,58,.04)_inset]">
         <header className="flex h-[44px] items-center justify-between border-b border-[#dfe3eb] bg-[linear-gradient(180deg,#fff,#f7f8fa)] px-5 py-1.5 shadow-[0_1px_0_rgba(255,255,255,.95)_inset,0_-1px_0_rgba(37,40,58,.03)_inset]" style={{ WebkitAppRegion: 'drag' } as CSSProperties}>
           <div className="flex items-center gap-3 font-bold">
             <div className="grid size-8 place-items-center rounded-[10px] bg-[#25283a] shadow-[0_4px_10px_rgba(37,40,58,.16),0_1px_0_rgba(255,255,255,.12)_inset]"><Boxes size={18} className="text-white" /></div>
@@ -83,7 +82,6 @@ export function LayoutShell({ children }: { children: ReactNode }) {
                   >
                     <Icon size={20} strokeWidth={1.8} />
                     {!sidebarCollapsed && <span className="text-[15px] font-bold">{item.label}</span>}
-                    {!sidebarCollapsed && 'count' in item && <span className="ml-auto rounded-full bg-[#25283a] px-2 py-0.5 text-[13px] text-white">{item.count}</span>}
                   </button>
                 )
               })}
@@ -105,22 +103,6 @@ export function LayoutShell({ children }: { children: ReactNode }) {
             {children}
           </main>
         </div>
-        {newExperimentOpen && (
-          <div className="fixed inset-0 z-50 grid place-items-center bg-[#25283a]/20 backdrop-blur-sm" onClick={() => dispatch(setNewExperimentOpen(false))}>
-            <div className="w-[440px] rounded-[24px] bg-white p-6 shadow-[0_24px_70px_rgba(34,39,56,.20)]" onClick={(event) => event.stopPropagation()}>
-              <div className="mb-6 flex items-start justify-between">
-                <div><p className="text-[13px] font-bold uppercase tracking-[.14em] text-[#abb2c1]">New workflow</p><h2 className="mt-1 text-[20px] font-bold">Create experiment</h2></div>
-                <button title="Close" onClick={() => dispatch(setNewExperimentOpen(false))} className="grid size-8 place-items-center rounded-full text-[#abb2c1] hover:bg-[#f3f5f7]"><X size={16} /></button>
-              </div>
-              <label className="block text-[14px] font-bold">Experiment name<input className="mt-2 h-11 w-full rounded-xl border border-[#edf0f4] px-3 text-[15px] outline-none focus:border-[#aab1c1]" defaultValue="Wound triage · Q4 vs Q8" /></label>
-              <label className="mt-4 block text-[14px] font-bold">Base model<select className="mt-2 h-11 w-full rounded-xl border border-[#edf0f4] px-3 text-[15px] outline-none"><option>{appConfig.model.name}</option></select></label>
-              <div className="mt-6 flex justify-end gap-2">
-                <button onClick={() => dispatch(setNewExperimentOpen(false))} className="h-10 rounded-full px-4 text-[14px] font-bold">Cancel</button>
-                <button onClick={() => { dispatch(setNewExperimentOpen(false)); dispatch(setView('experiments')) }} className="flex h-10 items-center gap-2 rounded-full bg-[#25283a] px-5 text-[14px] font-bold text-white"><Plus size={16} /> Create experiment</button>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   )

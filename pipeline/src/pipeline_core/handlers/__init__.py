@@ -1,3 +1,3 @@
-from . import models
+from . import datasets, models
 
-__all__ = ['models']
+__all__ = ["datasets", "models"]

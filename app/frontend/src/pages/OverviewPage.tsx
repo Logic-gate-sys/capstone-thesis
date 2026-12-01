@@ -1,7 +1,7 @@
-import { Boxes, Database, FlaskConical, Gauge, Plus } from 'lucide-react'
+import { Boxes, Database, FlaskConical, Gauge } from 'lucide-react'
 import { appConfig } from '../config'
 import { useAppDispatch, useAppSelector } from '../hooks'
-import { setNewExperimentOpen, setView } from '../redux_store/store'
+import { setView } from '../redux_store/store'
 
 const stages = [
   { icon: Database, label: 'Dataset', sub: '686 images', state: 'Ready' },
@@ -20,13 +20,12 @@ export function OverviewPage() {
 
   return (
     <div>
-      <header className="overview-header mb-6 grid grid-cols-[minmax(240px,1fr)_220px_minmax(180px,1fr)] items-center">
+      <header className="overview-header mb-6 flex flex-wrap items-center justify-between gap-5">
         <div>
           <h1 className="text-[28px] font-bold">Project overview</h1>
           <p className="mt-1 text-[16px] font-medium text-[#9299aa]">Track experiments, models, and evaluation results</p>
         </div>
-        <button onClick={() => dispatch(setNewExperimentOpen(true))} className="mx-auto flex h-12 w-[210px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#25283a] px-5 text-[16px] font-bold text-white shadow-[0_8px_18px_rgba(37,40,58,.18)]"><Plus size={20} /> New experiment</button>
-        <div className="justify-self-end">
+        <div className="ml-auto">
           <h2 className="text-[22px] font-bold">Runtime</h2>
           <p className="mt-1 text-[16px] font-medium text-[#7d8497]">Ready · llama.cpp CPU</p>
         </div>

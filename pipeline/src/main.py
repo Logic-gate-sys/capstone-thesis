@@ -20,6 +20,7 @@ def main():
     with (
         ThreadPoolExecutor(max_workers=1, thread_name_prefix="model-download") as download_executor,
         ThreadPoolExecutor(max_workers=2, thread_name_prefix="model-search") as search_executor,
+        ThreadPoolExecutor(max_workers=1, thread_name_prefix="dataset-inspection") as dataset_executor,
     ):
         for line in sys.stdin:
             line = line.strip()
@@ -71,7 +72,12 @@ def main():
                 with cancel_events_lock:
                     cancel_events[job_id] = cancel_event
 
-            executor = download_executor if action == "download_model" else search_executor
+            if action == "download_model":
+                executor = download_executor
+            elif action == "inspect_dataset":
+                executor = dataset_executor
+            else:
+                executor = search_executor
             future = executor.submit(process_job, line, cancel_event)
             if cancel_event is not None:
                 def remove_cancel_event(_future, target=job_id, event=cancel_event):

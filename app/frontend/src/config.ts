@@ -40,7 +40,7 @@ export const appConfig = {
     { id: 'overview', label: 'Overview', icon: '⌂' },
     { id: 'models', label: 'Models', icon: '◈' },
     { id: 'datasets', label: 'Datasets', icon: '▦' },
-    { id: 'experiments', label: 'Experiments', icon: '⌁', count: 3 },
+    { id: 'experiments', label: 'Experiments', icon: '⌁' },
     { id: 'results', label: 'Results', icon: '◌' },
   ] satisfies NavigationItem[],
   tools: [

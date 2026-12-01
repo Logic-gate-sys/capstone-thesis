@@ -7,7 +7,7 @@ from threading import Event
 from typing import Any
 
 # Import modular handlers
-from pipeline_core.handlers import models
+from pipeline_core.handlers import datasets, models
 
 _emit_lock = threading.Lock()
 
@@ -24,6 +24,7 @@ def emit(event_type: str, job_id: str, **kwargs: Any):
 ACTION_HANDLERS: dict[str, Callable] = {
     "search_models": models.handle_search,
     "download_model": models.handle_download,
+    "inspect_dataset": datasets.handle_inspect_dataset,
 }
 
 
@@ -45,27 +46,13 @@ def process_job(line: str, cancel_event: Event | None = None) -> None:
           return
 
       if action == "download_model":
-          handler(
-              job_id=job_id,
-              config=config,
-              emit_fn=emit,
-              cancel_event=cancel_event,
-          )
+          handler(job_id=job_id,config=config,emit_fn=emit,cancel_event=cancel_event)
       else:
           handler(job_id=job_id, config=config, emit_fn=emit)
 
   except models.DownloadCancelled as e:
-      emit(
-          event_type="complete",
-          job_id=job_id,
-          status="cancelled",
-          message=str(e),
-      )
+      emit(event_type="complete",job_id=job_id,status="cancelled",message=str(e))
+
   except Exception as e:
       tb = traceback.format_exc()
-      emit(
-          event_type="error",
-          job_id=job_id,
-          message=f"{type(e).__name__}: {e}",
-          traceback=tb,
-      )
+      emit(event_type="error",job_id=job_id,message=f"{type(e).__name__}: {e}",traceback=tb)

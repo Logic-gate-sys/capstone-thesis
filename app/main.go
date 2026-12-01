@@ -54,8 +54,14 @@ func main() {
 	if err := modelStore.FailInterruptedDownloads(); err != nil {
 		log.Fatalf("recover interrupted model downloads: %v", err)
 	}
+	datasetStore := store.NewDataset(db)
+	if err := datasetStore.FailInterruptedValidations(); err != nil {
+		log.Fatalf("recover interrupted dataset validations: %v", err)
+	}
 	worker := workers.NewWorker(pipDir)
 	modelService := services.NewModelService(modelStore, worker, artifactDir)
+	datasetService := services.NewDatasetService(datasetStore, worker, artifactDir)
+	experimentService := services.NewExperimentService(datasetStore)
 	windowService := &WindowService{}
 
 	var app *application.App
@@ -80,6 +86,8 @@ func main() {
 		Description: "A minimal workbench for folks deploying minimal local AI models",
 		Services: []application.Service{
 			application.NewService(modelService),
+			application.NewService(datasetService),
+			application.NewService(experimentService),
 			application.NewService(windowService),
 		},
 		Assets: application.AssetOptions{
@@ -109,7 +117,7 @@ func main() {
 		log.Fatalf("start python worker: %v", err)
 	}
 	// streaming services go routine
-	go services.StreamWorkerEvents(workerCtx, worker.Events(), modelService,
+	go services.StreamWorkerEvents(workerCtx, worker.Events(), modelService, datasetService,
 		func(eventTyp string, data any) {
 			if app != nil {
 				app.Event.Emit(eventTyp, data)

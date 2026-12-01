@@ -11,7 +11,13 @@ type EmitFunction func(eventType string, data any)
 
 // StreamWorkerEvents reads raw JSONL events from worker, updates SQLite
 // records correlated by job_id, and forwards normalized payloads to Wails.
-func StreamWorkerEvents(ctx context.Context, eventCh <-chan workers.RawEvent, ms *ModelService, emit EmitFunction) {
+func StreamWorkerEvents(
+	ctx context.Context,
+	eventCh <-chan workers.RawEvent,
+	models *ModelService,
+	datasets *DatasetService,
+	emit EmitFunction,
+) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -32,9 +38,14 @@ func StreamWorkerEvents(ctx context.Context, eventCh <-chan workers.RawEvent, ms
 				payload["job_id"] = jobID
 			}
 
-			if ms != nil {
-				if err := ms.ApplyWorkerEvent(eventType, jobID, payload); err != nil {
+			if models != nil {
+				if err := models.ApplyWorkerEvent(eventType, jobID, payload); err != nil {
 					log.Printf("apply worker event %q for job %q: %v", eventType, jobID, err)
+				}
+			}
+			if datasets != nil {
+				if err := datasets.ApplyWorkerEvent(eventType, jobID, payload); err != nil {
+					log.Printf("apply dataset event %q for job %q: %v", eventType, jobID, err)
 				}
 			}
 			if emit != nil {

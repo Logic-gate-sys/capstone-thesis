@@ -17,6 +17,12 @@
 
 * { box-sizing: border-box; }
 
+html, body, #root {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+}
+
 body {
   margin: 0;
   min-width: 0;
@@ -48,17 +54,5 @@ button { cursor: pointer; }
 @media (max-height: 820px) {
   .overview-grid {
     align-items: start;
-  }
-}
-
-@media (max-width: 960px) {
-  .overview-header {
-    grid-template-columns: minmax(0, 1fr) 220px;
-    row-gap: 16px;
-  }
-
-  .overview-header > div:last-child {
-    grid-column: 1 / -1;
-    justify-self: end;
   }
 }

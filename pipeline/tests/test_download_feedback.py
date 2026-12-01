@@ -2,11 +2,47 @@ import importlib.util
 import io
 import json
 from pathlib import Path
-from threading import Event
+from threading import Event, Lock
 from types import SimpleNamespace
 
 from pipeline_core.handlers import models
 from pipeline_core import workers
+
+
+def test_model_search_serializes_results_and_emits_completion(monkeypatch):
+    class FakeHub:
+        def list_models(self, **kwargs):
+            assert kwargs["search"] == "wound"
+            assert kwargs["limit"] == 1
+            return [
+                SimpleNamespace(
+                    id="owner/model",
+                    author="owner",
+                    downloads=42,
+                    likes=7,
+                    library_name=None,
+                    last_modified=None,
+                )
+            ]
+
+    monkeypatch.setattr(models, "HfApi", FakeHub)
+    events = []
+
+    def collect(event_type, job_id, **payload):
+        events.append({"event": event_type, "job_id": job_id, **payload})
+
+    models.handle_search(
+        "search-1",
+        {"query": "wound", "limit": 1, "library": "transformers"},
+        collect,
+    )
+
+    results = next(event for event in events if event["event"] == "search_results")
+    assert results["job_id"] == "search-1"
+    assert results["models"][0]["repo_id"] == "owner/model"
+    assert results["models"][0]["library_name"] == "transformers"
+    assert events[-1]["event"] == "complete"
+    assert events[-1]["status"] == "success"
 
 
 def test_download_emits_transfer_checksum_and_terminal_events(monkeypatch, tmp_path: Path):
@@ -217,3 +253,53 @@ def test_worker_runtime_searches_while_cancelled_download_is_finishing(monkeypat
     assert search_overlapped_download.is_set()
     events = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
     assert any(event["event"] == "cancel_requested" for event in events)
+
+
+def test_worker_runtime_inspects_dataset_while_search_pool_is_busy(monkeypatch, capsys):
+    main_path = Path(__file__).parents[1] / "src" / "main.py"
+    spec = importlib.util.spec_from_file_location("pipeline_worker_dataset_pool", main_path)
+    worker_main = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(worker_main)
+
+    dataset_started = Event()
+    search_pool_busy = Event()
+    searches_saw_dataset = Event()
+    search_count = 0
+    search_count_lock = Lock()
+
+    def process_job(line, cancel_event=None):
+        nonlocal search_count
+        action = json.loads(line)["action"]
+        if action == "inspect_dataset":
+            dataset_started.set()
+        elif action == "search_models":
+            with search_count_lock:
+                search_count += 1
+                pool_is_busy = search_count == 2
+            if pool_is_busy:
+                search_pool_busy.set()
+            if dataset_started.wait(timeout=1):
+                searches_saw_dataset.set()
+
+    monkeypatch.setattr(worker_main, "process_job", process_job)
+    monkeypatch.setattr(
+        worker_main.sys,
+        "stdin",
+        io.StringIO(
+            "\n".join(
+                [
+                    json.dumps({"job_id": "search-1", "action": "search_models"}),
+                    json.dumps({"job_id": "search-2", "action": "search_models"}),
+                    json.dumps({"job_id": "dataset-1", "action": "inspect_dataset"}),
+                ]
+            )
+            + "\n"
+        ),
+    )
+
+    worker_main.main()
+
+    assert search_pool_busy.is_set()
+    assert dataset_started.is_set()
+    assert searches_saw_dataset.is_set()
+    capsys.readouterr()

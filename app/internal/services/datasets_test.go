@@ -1,0 +1,162 @@
+package services
+
+import (
+	"database/sql"
+	"testing"
+
+	"app/internal/store"
+	"app/internal/workers"
+
+	_ "modernc.org/sqlite"
+)
+
+func TestDatasetRegistrationValidationAndRefresh(t *testing.T) {
+	datasetStore := newDatasetServiceTestStore(t)
+	service := NewDatasetService(datasetStore, workers.NewWorker(""), t.TempDir())
+
+	dataset, err := service.RegisterDataset(DatasetRegistration{
+		Name: "Wound images", CaseName: "wound-triage",
+		SourceType: store.HuggingFace, SourceURI: "owner/wounds", Revision: "main",
+	})
+	if err != nil {
+		t.Fatalf("register dataset: %v", err)
+	}
+	if len(dataset.Versions) != 1 {
+		t.Fatalf("registered dataset versions = %#v", dataset.Versions)
+	}
+	version := dataset.Versions[0]
+	if version.ValidationState != store.DatasetValidating || version.JobID == "" {
+		t.Fatalf("unexpected initial version state: %#v", version)
+	}
+	if _, err := service.RefreshDataset(dataset.ID); err == nil {
+		t.Fatal("expected refreshing a validating dataset to be rejected")
+	}
+
+	metadata := map[string]any{
+		"record_count": 2,
+		"labels":       []map[string]any{{"name": "healthy", "count": 2}},
+		"splits":       []map[string]any{{"name": "train", "count": 2}},
+		"image_column": "image", "label_column": "label",
+		"fingerprint": "fingerprint-1",
+	}
+	if err := service.ApplyWorkerEvent("complete", version.JobID, workers.RawEvent{
+		"status": "success", "source_revision": "commit-1", "metadata": metadata,
+	}); err != nil {
+		t.Fatalf("apply validation completion: %v", err)
+	}
+	_, readyVersion, err := datasetStore.GetDatasetVersion(version.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if readyVersion.ValidationState != store.DatasetReady || readyVersion.SourceRevision != "commit-1" {
+		t.Fatalf("unexpected completed version: %#v", readyVersion)
+	}
+
+	refreshed, err := service.RefreshDataset(dataset.ID)
+	if err != nil {
+		t.Fatalf("refresh dataset: %v", err)
+	}
+	if refreshed.Label != "v2" || refreshed.SourceRevision != "main" ||
+		refreshed.Config.Revision != "main" || refreshed.JobID == "" {
+		t.Fatalf("unexpected refreshed version: %#v", refreshed)
+	}
+
+	if err := service.ApplyWorkerEvent("complete", refreshed.JobID, workers.RawEvent{
+		"status": "success", "metadata": metadata,
+	}); err != nil {
+		t.Fatalf("apply validation completion without revision: %v", err)
+	}
+	_, failedVersion, err := datasetStore.GetDatasetVersion(refreshed.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if failedVersion.ValidationState != store.DatasetFailed ||
+		failedVersion.ValidationError != "Dataset validation returned no source revision." {
+		t.Fatalf("missing source revision did not fail validation: %#v", failedVersion)
+	}
+}
+
+func TestExperimentRequiresMatchingValidatedDatasetConfiguration(t *testing.T) {
+	datasetStore := newDatasetServiceTestStore(t)
+	dataset := store.DatasetRecord{
+		ID: "dataset-1", Name: "Wound images", CaseName: "wound-triage",
+		SourceType: store.LocalImageFolder, SourceURI: "/data/wounds",
+	}
+	version := store.DatasetVersion{
+		ID: "version-1", DatasetID: dataset.ID, Label: "v1",
+		SourceRevision: "local", ValidationState: store.DatasetReady,
+		Metadata: store.DatasetMetadata{
+			RecordCount: 2,
+			Labels:      []store.DatasetLabel{{Name: "healthy", Count: 2}},
+			Fingerprint: "fingerprint-1",
+		},
+	}
+	if err := datasetStore.CreateDataset(dataset, version); err != nil {
+		t.Fatal(err)
+	}
+
+	service := NewExperimentService(datasetStore)
+	request := CreateExperimentRequest{
+		Name: "Baseline", CaseName: "wound-triage", DatasetVersionID: version.ID,
+		Config: store.ExperimentConfig{
+			SplitPolicy: "stratified", TrainRatio: 0.7,
+			ValidationRatio: 0.15, TestRatio: 0.15, Seed: 42,
+			LabelMapping: map[string]string{"healthy": "healthy"},
+		},
+	}
+	if _, err := service.CreateExperiment(request); err != nil {
+		t.Fatalf("create stratified experiment: %v", err)
+	}
+	experiments, err := service.ListExperiments()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(experiments) != 1 || experiments[0].Config.ResizeWidth != 224 ||
+		experiments[0].Config.ResizeHeight != 224 {
+		t.Fatalf("unexpected saved experiment: %#v", experiments)
+	}
+
+	request.CaseName = "other-case"
+	if _, err := service.CreateExperiment(request); err == nil {
+		t.Fatal("expected case mismatch to be rejected")
+	}
+	request.CaseName = "wound-triage"
+	request.Config.TestRatio = 0.2
+	if _, err := service.CreateExperiment(request); err == nil {
+		t.Fatal("expected invalid split ratios to be rejected")
+	}
+}
+
+func newDatasetServiceTestStore(t *testing.T) *store.DatasetStore {
+	t.Helper()
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	_, err = db.Exec(`
+		CREATE TABLE datasets (
+			id TEXT PRIMARY KEY, name TEXT NOT NULL, case_name TEXT NOT NULL,
+			source_type TEXT NOT NULL, source_uri TEXT NOT NULL,
+			created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+		);
+		CREATE TABLE dataset_versions (
+			id TEXT PRIMARY KEY, dataset_id TEXT NOT NULL, version_label TEXT NOT NULL,
+			source_revision TEXT NOT NULL DEFAULT '', source_config_json TEXT NOT NULL DEFAULT '{}',
+			metadata_json TEXT NOT NULL DEFAULT '{}', fingerprint TEXT NOT NULL DEFAULT '',
+			validation_status TEXT NOT NULL DEFAULT 'validating',
+			validation_error TEXT NOT NULL DEFAULT '', job_id TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			UNIQUE(dataset_id, version_label)
+		);
+		CREATE TABLE experiments (
+			id TEXT PRIMARY KEY, name TEXT NOT NULL, case_name TEXT NOT NULL,
+			dataset_version_id TEXT NOT NULL, config_json TEXT NOT NULL,
+			created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+		);
+	`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return store.NewDataset(db)
+}
