@@ -7,6 +7,6 @@ CREATE TABLE IF NOT EXISTS models (
     format TEXT NOT NULL DEFAULT 'hf-checkpoint',
     local_path TEXT NOT NULL,
     checksum TEXT,
-    status TEXT NOT NULL DEFAULT 'downloading', -- downloading | ready | failed
+    status TEXT NOT NULL DEFAULT 'downloading', -- downloading | cancelling | cancelled | ready | failed
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );

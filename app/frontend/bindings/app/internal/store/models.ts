@@ -6,6 +6,7 @@
  */
 export interface ModelRecord {
     "id": string;
+    "job_id"?: string;
     "repo_id": string;
     "revision": string;
     "family": string;
@@ -22,6 +23,8 @@ export enum Status {
     $zero = "",
 
     Downloading = "downloading",
+    Cancelling = "cancelling",
+    Cancelled = "cancelled",
     Failed = "failed",
     Ready = "ready",
 };

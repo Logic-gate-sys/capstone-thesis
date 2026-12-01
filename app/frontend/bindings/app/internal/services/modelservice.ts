@@ -16,6 +16,14 @@ export function ApplyWorkerEvent(eventType: string, jobID: string, payload: work
     return $Call.ByID(2816989851, eventType, jobID, payload);
 }
 
+export function CancelModelDownload(modelID: string): $CancellablePromise<void> {
+    return $Call.ByID(886354536, modelID);
+}
+
+export function DeleteModel(modelID: string): $CancellablePromise<void> {
+    return $Call.ByID(2321961319, modelID);
+}
+
 /**
  * ListModels returns persisted models from SQLite.
  */

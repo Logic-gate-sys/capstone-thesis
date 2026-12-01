@@ -5,6 +5,7 @@ type Actions string
 const (
 	ActionDownload Actions = "download_model"
 	ActionSearch   Actions = "search_models"
+	ActionCancel   Actions = "cancel_download"
 )
 
 type JobPayload struct {
@@ -28,6 +29,8 @@ const (
 
 type Model struct {
 	RepoID       string   `json:"repo_id"`
+	Family       string   `json:"family"`
+	Revision     string   `json:"revision"`
 	Author       string   `json:"author"`
 	Downloads    string   `json:"downloads"`
 	Likes        int      `json:"likes"`
@@ -38,9 +41,7 @@ type Model struct {
 	LastModified string   `json:"last_modified"`
 }
 
-
 type EmittedEvent struct {
-	JobId string 	`json:"job_id"`
-	Type    EventType `json:"event_type"`
-	
+	JobId string    `json:"job_id"`
+	Type  EventType `json:"event_type"`
 }

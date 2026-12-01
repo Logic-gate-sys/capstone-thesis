@@ -4,6 +4,7 @@ app/frontend/dist/
 app/frontend/node_modules/
 
 # Large model weights & local database artifacts
+artifact/models/
 artifacts/models/
 artifacts/*.sqlite
 artifacts/*.sqlite-wal

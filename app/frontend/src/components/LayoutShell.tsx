@@ -45,12 +45,12 @@ export function LayoutShell({ children }: { children: ReactNode }) {
   const contentColumns = sidebarCollapsed ? '72px 1fr' : `${sidebarWidth}px 1fr`
 
   return (
-    <div className="h-screen min-h-[720px] min-w-[980px] overflow-hidden bg-[#eef0f4] p-[10px] text-[#25283a]">
-      <div className="grid h-full w-full grid-rows-[44px_1fr] overflow-hidden rounded-[24px] border border-[#d9dde6] bg-[#f7f8fa] shadow-[0_24px_70px_rgba(37,40,58,.16),0_2px_0_rgba(255,255,255,.95)_inset,0_-1px_0_rgba(37,40,58,.04)_inset]">
+    <div className="h-dvh min-h-0 min-w-0 overflow-hidden bg-[#eef0f4] p-[clamp(6px,0.75vw,14px)] text-[#25283a]">
+      <div className="grid h-full w-full grid-rows-[44px_1fr] overflow-hidden rounded-[clamp(16px,1.55vw,28px)] border border-[#d9dde6] bg-[#f7f8fa] shadow-[0_24px_70px_rgba(37,40,58,.16),0_2px_0_rgba(255,255,255,.95)_inset,0_-1px_0_rgba(37,40,58,.04)_inset]">
         <header className="flex h-[44px] items-center justify-between border-b border-[#dfe3eb] bg-[linear-gradient(180deg,#fff,#f7f8fa)] px-5 py-1.5 shadow-[0_1px_0_rgba(255,255,255,.95)_inset,0_-1px_0_rgba(37,40,58,.03)_inset]" style={{ WebkitAppRegion: 'drag' } as CSSProperties}>
           <div className="flex items-center gap-3 font-bold">
             <div className="grid size-8 place-items-center rounded-[10px] bg-[#25283a] shadow-[0_4px_10px_rgba(37,40,58,.16),0_1px_0_rgba(255,255,255,.12)_inset]"><Boxes size={18} className="text-white" /></div>
-            <span className="text-[15px] font-bold tracking-[.01em]">{appConfig.title}</span>
+            <span className="text-[18px] font-bold tracking-[.01em]">{appConfig.title}</span>
           </div>
           <div className="flex items-center gap-0.5 pr-1" style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}>
             <button title="Minimize" onClick={() => Window.Minimise()} className="grid size-10 place-items-center text-[#969dac] hover:bg-[#f1f3f6]"><span className="mb-1 h-[2px] w-4 bg-current" /></button>
@@ -82,8 +82,8 @@ export function LayoutShell({ children }: { children: ReactNode }) {
                     className={`flex items-center rounded-2xl transition ${sidebarCollapsed ? 'size-12 justify-center' : 'h-12 w-full gap-3 px-3'} ${active ? 'bg-[#f1f3f6] text-[#25283a] shadow-[0_6px_18px_rgba(37,40,58,.07)]' : 'text-[#aab1c1] hover:bg-[#f6f7f9] hover:text-[#697187]'}`}
                   >
                     <Icon size={20} strokeWidth={1.8} />
-                    {!sidebarCollapsed && <span className="text-[12px] font-bold">{item.label}</span>}
-                    {!sidebarCollapsed && 'count' in item && <span className="ml-auto rounded-full bg-[#25283a] px-2 py-0.5 text-[8px] text-white">{item.count}</span>}
+                    {!sidebarCollapsed && <span className="text-[15px] font-bold">{item.label}</span>}
+                    {!sidebarCollapsed && 'count' in item && <span className="ml-auto rounded-full bg-[#25283a] px-2 py-0.5 text-[13px] text-white">{item.count}</span>}
                   </button>
                 )
               })}
@@ -96,12 +96,12 @@ export function LayoutShell({ children }: { children: ReactNode }) {
               {sidebarCollapsed ? <PanelLeftOpen size={14} /> : <PanelLeftClose size={14} />}
             </button>
             <div className={`mt-auto flex flex-col gap-2 ${sidebarCollapsed ? 'items-center' : 'w-full px-3'}`}>
-              <button title="Settings" className={`${sidebarCollapsed ? 'grid size-12 place-items-center' : 'flex h-12 w-full items-center gap-3 px-3'} rounded-2xl text-[#b4bac8] hover:bg-[#f3f5f8]`}><Settings size={20} strokeWidth={1.7} />{!sidebarCollapsed && <span className="text-[12px] font-bold">Settings</span>}</button>
-              <button title="Help" className={`${sidebarCollapsed ? 'grid size-12 place-items-center' : 'flex h-12 w-full items-center gap-3 px-3'} rounded-2xl text-[#b4bac8] hover:bg-[#f3f5f8]`}><CircleHelp size={20} strokeWidth={1.7} />{!sidebarCollapsed && <span className="text-[12px] font-bold">Help</span>}</button>
+              <button title="Settings" className={`${sidebarCollapsed ? 'grid size-12 place-items-center' : 'flex h-12 w-full items-center gap-3 px-3'} rounded-2xl text-[#b4bac8] hover:bg-[#f3f5f8]`}><Settings size={20} strokeWidth={1.7} />{!sidebarCollapsed && <span className="text-[15px] font-bold">Settings</span>}</button>
+              <button title="Help" className={`${sidebarCollapsed ? 'grid size-12 place-items-center' : 'flex h-12 w-full items-center gap-3 px-3'} rounded-2xl text-[#b4bac8] hover:bg-[#f3f5f8]`}><CircleHelp size={20} strokeWidth={1.7} />{!sidebarCollapsed && <span className="text-[15px] font-bold">Help</span>}</button>
             </div>
           </aside>
 
-          <main className="min-w-0 overflow-y-auto px-6 py-7 2xl:px-10">
+          <main className="min-w-0 overflow-y-auto px-4 py-5 sm:px-6 sm:py-7 2xl:px-10">
             {children}
           </main>
         </div>
@@ -109,14 +109,14 @@ export function LayoutShell({ children }: { children: ReactNode }) {
           <div className="fixed inset-0 z-50 grid place-items-center bg-[#25283a]/20 backdrop-blur-sm" onClick={() => dispatch(setNewExperimentOpen(false))}>
             <div className="w-[440px] rounded-[24px] bg-white p-6 shadow-[0_24px_70px_rgba(34,39,56,.20)]" onClick={(event) => event.stopPropagation()}>
               <div className="mb-6 flex items-start justify-between">
-                <div><p className="text-[9px] font-bold uppercase tracking-[.14em] text-[#abb2c1]">New workflow</p><h2 className="mt-1 text-[16px] font-bold">Create experiment</h2></div>
+                <div><p className="text-[13px] font-bold uppercase tracking-[.14em] text-[#abb2c1]">New workflow</p><h2 className="mt-1 text-[20px] font-bold">Create experiment</h2></div>
                 <button title="Close" onClick={() => dispatch(setNewExperimentOpen(false))} className="grid size-8 place-items-center rounded-full text-[#abb2c1] hover:bg-[#f3f5f7]"><X size={16} /></button>
               </div>
-              <label className="block text-[10px] font-bold">Experiment name<input className="mt-2 h-11 w-full rounded-xl border border-[#edf0f4] px-3 text-[11px] outline-none focus:border-[#aab1c1]" defaultValue="Wound triage · Q4 vs Q8" /></label>
-              <label className="mt-4 block text-[10px] font-bold">Base model<select className="mt-2 h-11 w-full rounded-xl border border-[#edf0f4] px-3 text-[11px] outline-none"><option>{appConfig.model.name}</option></select></label>
+              <label className="block text-[14px] font-bold">Experiment name<input className="mt-2 h-11 w-full rounded-xl border border-[#edf0f4] px-3 text-[15px] outline-none focus:border-[#aab1c1]" defaultValue="Wound triage · Q4 vs Q8" /></label>
+              <label className="mt-4 block text-[14px] font-bold">Base model<select className="mt-2 h-11 w-full rounded-xl border border-[#edf0f4] px-3 text-[15px] outline-none"><option>{appConfig.model.name}</option></select></label>
               <div className="mt-6 flex justify-end gap-2">
-                <button onClick={() => dispatch(setNewExperimentOpen(false))} className="h-10 rounded-full px-4 text-[10px] font-bold">Cancel</button>
-                <button onClick={() => { dispatch(setNewExperimentOpen(false)); dispatch(setView('experiments')) }} className="flex h-10 items-center gap-2 rounded-full bg-[#25283a] px-5 text-[10px] font-bold text-white"><Plus size={14} /> Create experiment</button>
+                <button onClick={() => dispatch(setNewExperimentOpen(false))} className="h-10 rounded-full px-4 text-[14px] font-bold">Cancel</button>
+                <button onClick={() => { dispatch(setNewExperimentOpen(false)); dispatch(setView('experiments')) }} className="flex h-10 items-center gap-2 rounded-full bg-[#25283a] px-5 text-[14px] font-bold text-white"><Plus size={16} /> Create experiment</button>
               </div>
             </div>
           </div>

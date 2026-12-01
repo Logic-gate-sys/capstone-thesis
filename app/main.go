@@ -51,6 +51,9 @@ func main() {
 	defer db.Close()
 	// initialisations
 	modelStore := store.NewModel(db)
+	if err := modelStore.FailInterruptedDownloads(); err != nil {
+		log.Fatalf("recover interrupted model downloads: %v", err)
+	}
 	worker := workers.NewWorker(pipDir)
 	modelService := services.NewModelService(modelStore, worker, artifactDir)
 	windowService := &WindowService{}
@@ -87,7 +90,7 @@ func main() {
 		},
 	})
 
-	// app window 
+	// app window
 	workbenchWindow = app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:     "ML Workbench",
 		Width:     1000,
@@ -105,7 +108,7 @@ func main() {
 	if err := worker.Start(workerCtx); err != nil {
 		log.Fatalf("start python worker: %v", err)
 	}
-	// streaming services go routine 
+	// streaming services go routine
 	go services.StreamWorkerEvents(workerCtx, worker.Events(), modelService,
 		func(eventTyp string, data any) {
 			if app != nil {
@@ -113,7 +116,6 @@ func main() {
 			}
 		},
 	)
-	
 	// app starts
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
