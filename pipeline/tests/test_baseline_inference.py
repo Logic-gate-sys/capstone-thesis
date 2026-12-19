@@ -1,6 +1,5 @@
 import json
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 from PIL import Image
@@ -141,7 +140,13 @@ def test_worker_dispatch_emits_baseline_artifacts_before_success(tmp_path, monke
             return False
 
         def read(self):
-            return b'{"choices":[{"message":{"content":"{\\"predicted_label\\":\\"positive\\"}"}}]}'
+            return json.dumps({
+                "choices": [{
+                    "message": {
+                        "content": json.dumps({"predicted_label": "positive"}),
+                    },
+                }],
+            }).encode()
 
     monkeypatch.setattr(baseline.urllib.request, "urlopen", lambda *_args, **_kwargs: FakeResponse())
     process_job(json.dumps({
