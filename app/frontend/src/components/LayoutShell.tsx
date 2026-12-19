@@ -45,11 +45,11 @@ export function LayoutShell({ children }: { children: ReactNode }) {
   const contentColumns = sidebarCollapsed ? '72px 1fr' : `${sidebarWidth}px 1fr`
 
   return (
-    <div className="h-dvh w-full min-h-0 min-w-0 overflow-hidden bg-[#eef0f4] p-[clamp(4px,0.45vw,8px)] text-[#25283a]">
-      <div className="grid h-full w-full grid-rows-[44px_1fr] overflow-hidden rounded-[clamp(14px,1.2vw,22px)] border border-[#d9dde6] bg-[#f7f8fa] shadow-[0_24px_70px_rgba(37,40,58,.16),0_2px_0_rgba(255,255,255,.95)_inset,0_-1px_0_rgba(37,40,58,.04)_inset]">
+    <div className="h-dvh w-full min-h-0 min-w-0 overflow-hidden bg-[#e9ecf2] p-[clamp(4px,0.45vw,8px)] text-[#20263a]">
+      <div className="grid h-full w-full grid-rows-[44px_1fr] overflow-hidden rounded-[clamp(14px,1.2vw,22px)] border border-[#d9dde6] bg-[#f8f9fc] shadow-[0_24px_70px_rgba(37,40,58,.13),0_2px_0_rgba(255,255,255,.95)_inset,0_-1px_0_rgba(37,40,58,.04)_inset]">
         <header className="flex h-[44px] items-center justify-between border-b border-[#dfe3eb] bg-[linear-gradient(180deg,#fff,#f7f8fa)] px-5 py-1.5 shadow-[0_1px_0_rgba(255,255,255,.95)_inset,0_-1px_0_rgba(37,40,58,.03)_inset]" style={{ WebkitAppRegion: 'drag' } as CSSProperties}>
           <div className="flex items-center gap-3 font-bold">
-            <div className="grid size-8 place-items-center rounded-[10px] bg-[#25283a] shadow-[0_4px_10px_rgba(37,40,58,.16),0_1px_0_rgba(255,255,255,.12)_inset]"><Boxes size={18} className="text-white" /></div>
+            <div className="grid size-8 place-items-center rounded-[10px] bg-[linear-gradient(145deg,#6679e7,#394baf)] shadow-[0_5px_13px_rgba(72,91,190,.25),0_1px_0_rgba(255,255,255,.2)_inset]"><Boxes size={18} className="text-white" /></div>
             <span className="text-[18px] font-bold tracking-[.01em]">{appConfig.title}</span>
           </div>
           <div className="flex items-center gap-0.5 pr-1" style={{ WebkitAppRegion: 'no-drag' } as CSSProperties}>
@@ -79,7 +79,7 @@ export function LayoutShell({ children }: { children: ReactNode }) {
                     key={item.id}
                     title={item.label}
                     onClick={() => dispatch(setView(item.id as View))}
-                    className={`flex items-center rounded-2xl transition ${sidebarCollapsed ? 'size-12 justify-center' : 'h-12 w-full gap-3 px-3'} ${active ? 'bg-[#f1f3f6] text-[#25283a] shadow-[0_6px_18px_rgba(37,40,58,.07)]' : 'text-[#aab1c1] hover:bg-[#f6f7f9] hover:text-[#697187]'}`}
+                    className={`flex items-center rounded-2xl transition ${sidebarCollapsed ? 'size-12 justify-center' : 'h-12 w-full gap-3 px-3'} ${active ? 'bg-[#edf0ff] text-[#5367d8] shadow-[0_5px_16px_rgba(83,103,216,.10)]' : 'text-[#939bad] hover:bg-[#f3f5fa] hover:text-[#4c5674]'}`}
                   >
                     <Icon size={20} strokeWidth={1.8} />
                     {!sidebarCollapsed && <span className="text-[15px] font-bold">{item.label}</span>}
