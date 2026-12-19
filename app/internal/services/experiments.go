@@ -309,7 +309,7 @@ func (s *ExperimentService) ApplyWorkerEvent(eventType, jobID string, payload wo
 		message, _ := payload["message"].(string)
 		if status != "success" {
 			if message == "" {
-				message = "Dataset preparation did not complete successfully."
+				message = "The experiment worker action did not complete successfully."
 			}
 			return s.runStore.FailRun(run.ID, message)
 		}
