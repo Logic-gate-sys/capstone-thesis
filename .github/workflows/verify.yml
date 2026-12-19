@@ -40,7 +40,7 @@ jobs:
           cache-dependency-path: app/go.sum
       - name: Prepare embedded frontend directory
         working-directory: app
-        run: mkdir -p frontend/dist
+        run: mkdir -p frontend/dist && touch frontend/dist/.keep
       - name: Run Go tests
         working-directory: app
         run: go test ./...
