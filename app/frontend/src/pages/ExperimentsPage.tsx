@@ -198,13 +198,13 @@ export function ExperimentsPage() {
         }
       />
 
-      {error && !createOpen && <p role="alert" className="mb-5 rounded-[18px] border border-[#e0e3ea] bg-white px-5 py-4 text-[14px] font-semibold text-[#4c5366]">{error}</p>}
+      {error && !createOpen && !baselineTarget && <p role="alert" className="mb-5 rounded-[18px] border border-[#e0e3ea] bg-white px-5 py-4 text-[14px] font-semibold text-[#4c5366]">{error}</p>}
 
       <div className="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
         <RunSummaryCard label="Configurations" value={experiments.length} detail="Saved experiment designs" accent="slate" />
-        <RunSummaryCard label="Dataset runs" value={runSummary.total} detail="Preparation executions" accent="blue" />
+        <RunSummaryCard label="Dataset runs" value={runSummary.total} detail="Preparation + inference" accent="blue" />
         <RunSummaryCard label="In progress" value={runSummary.active} detail="Currently processing" accent="amber" />
-        <RunSummaryCard label="Completed" value={runSummary.completed} detail={runSummary.failed ? `${runSummary.failed} failed` : "Successful preparations"} accent="violet" />
+        <RunSummaryCard label="Completed" value={runSummary.completed} detail={runSummary.failed ? `${runSummary.failed} failed` : "Successful executions"} accent="violet" />
       </div>
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,.8fr)]">
@@ -212,7 +212,7 @@ export function ExperimentsPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#edf0f4] pb-5">
             <div>
               <h2 className="text-[20px] font-bold">Saved configurations</h2>
-              <p className="mt-1 text-[14px] font-semibold text-[#9299aa]">Dataset preparation is available; model inference, training, and evaluation are still under development.</p>
+              <p className="mt-1 text-[14px] font-semibold text-[#9299aa]">Dataset preparation and zero-shot baseline predictions are available; training and evaluation remain in development.</p>
             </div>
             <span className="flex items-center gap-2 rounded-full bg-[#f1f3f6] px-3 py-2 text-[13px] font-bold text-[#697187]"><SlidersHorizontal size={15} /> {experiments.length} saved</span>
           </div>
