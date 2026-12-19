@@ -64,7 +64,7 @@ Example completion:
 - `inspect_dataset`
 - `prepare_dataset` — materializes a validated local image folder or CSV/JSON/JSONL manifest into split JSONL files and emits checksummed artifact events.
 
-The Go model service also sends `cancel_download`, which the Python main loop handles. Baseline inference, adaptation, conversion, quantization, evaluation, and benchmarking are not registered actions yet.
+The Go model service also sends `cancel_download`, which the Python main loop handles. The `prepare_dataset` worker action is currently pipeline-only and is not yet exposed by the desktop UI. Baseline inference, adaptation, conversion, quantization, evaluation, and benchmarking are not registered actions yet.
 
 ## Cancellation
 
