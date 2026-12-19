@@ -1,6 +1,7 @@
 import { LayoutShell } from './components/LayoutShell'
 import { useAppSelector } from './hooks'
 import { DatasetsPage } from './pages/DatasetsPage'
+import { DocsPage } from './pages/DocsPage'
 import { ExperimentsPage } from './pages/ExperimentsPage'
 import { ModelsPage } from './pages/ModelsPage'
 import { OverviewPage } from './pages/OverviewPage'
@@ -16,6 +17,7 @@ function App() {
       {view === 'datasets' && <DatasetsPage />}
       {view === 'experiments' && <ExperimentsPage />}
       {view === 'results' && <ResultsPage />}
+      {view === 'docs' && <DocsPage />}
     </LayoutShell>
   )
 }
