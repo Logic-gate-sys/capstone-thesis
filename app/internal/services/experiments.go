@@ -175,12 +175,16 @@ func (s *ExperimentService) RunBaseline(
 	}
 	endpoint = strings.TrimSpace(endpoint)
 	parsedEndpoint, err := url.ParseRequestURI(endpoint)
-	if err != nil || (parsedEndpoint.Scheme != "http" && parsedEndpoint.Scheme != "https") || parsedEndpoint.Host == "" || parsedEndpoint.RawQuery != "" || parsedEndpoint.Fragment != "" {
+	if err != nil || (parsedEndpoint.Scheme != "http" && parsedEndpoint.Scheme != "https") || parsedEndpoint.Host == "" || parsedEndpoint.RawQuery != "" || parsedEndpoint.Fragment != "" || !strings.HasSuffix(strings.TrimRight(parsedEndpoint.Path, "/"), "/v1") {
 		return store.ExperimentRun{}, errors.New("runtime endpoint must be an HTTP(S) base URL without query or fragment")
 	}
 	experiment, err := s.datasetStore.GetExperiment(experimentID)
 	if err != nil {
 		return store.ExperimentRun{}, fmt.Errorf("load experiment configuration: %w", err)
+	}
+	_, version, err := s.datasetStore.GetDatasetVersion(experiment.DatasetVersionID)
+	if err != nil {
+		return store.ExperimentRun{}, fmt.Errorf("load baseline dataset version: %w", err)
 	}
 	runs, err := s.runStore.ListRuns(experiment.ID)
 	if err != nil {
@@ -250,10 +254,14 @@ func (s *ExperimentService) RunBaseline(
 		Config: map[string]any{
 			"experiment_id": experiment.ID,
 			"dataset_version_id": experiment.DatasetVersionID,
+			"source_revision": version.SourceRevision,
 			"prepared_run_id": preparedRun.ID,
 			"endpoint": endpoint,
 			"model": strings.TrimSpace(model),
 			"labels": labels,
+			"resize_width": experiment.Config.ResizeWidth,
+			"resize_height": experiment.Config.ResizeHeight,
+			"normalize_images": experiment.Config.NormalizeImages,
 			"test_manifest_path": testManifest,
 			"output_dir": outputDir,
 		},
