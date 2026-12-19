@@ -171,8 +171,19 @@ def prepare_dataset(config: dict[str, Any]) -> dict[str, Any]:
             "record_count": count,
         })
 
+    resize_width = int(config.get("resize_width", 224))
+    resize_height = int(config.get("resize_height", 224))
+    if not 16 <= resize_width <= 4096 or not 16 <= resize_height <= 4096:
+        raise ValueError("Preprocessing dimensions must be between 16 and 4096 pixels.")
+
     summary = {
         "split_policy": policy,
+        "preprocessing": {
+            "resize_width": resize_width,
+            "resize_height": resize_height,
+            "normalize_images": bool(config.get("normalize_images", True)),
+            "note": "Settings are recorded for the model processor; source images are not modified.",
+        },
         "seed": int(config.get("seed", 42)) if policy == "stratified" else None,
         "record_count": len(records),
         "split_counts": split_counts,
