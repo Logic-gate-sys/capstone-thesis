@@ -22,6 +22,9 @@ def test_stratified_preparation_is_reproducible_and_maps_labels(tmp_path):
     config = {
         "source_type": "local_folder",
         "source_uri": str(source),
+        "experiment_id": "exp-1",
+        "dataset_version_id": "dsv-1",
+        "source_revision": "local",
         "split_policy": "stratified",
         "train_ratio": 0.6,
         "validation_ratio": 0.2,
@@ -42,6 +45,9 @@ def test_stratified_preparation_is_reproducible_and_maps_labels(tmp_path):
     }
 
     assert first["summary"]["record_count"] == 10
+    assert first["summary"]["experiment_id"] == "exp-1"
+    assert first["summary"]["dataset_version_id"] == "dsv-1"
+    assert first["summary"]["source_revision"] == "local"
     assert first["summary"]["split_counts"] == {
         "train": 6, "validation": 2, "test": 2,
     }
