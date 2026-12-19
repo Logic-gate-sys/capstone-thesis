@@ -217,6 +217,7 @@ def run_baseline(config: dict[str, Any], emit_fn: Callable[..., None] | None = N
         "endpoint": endpoint,
         "model": model,
         "prompt": prompt,
+        "input_image_encoding": "Each source image is encoded as RGB PNG in memory; source files are not modified.",
         "test_manifest": str(test_manifest),
         "prediction_count": record_count,
         "valid_prediction_count": valid_count,
