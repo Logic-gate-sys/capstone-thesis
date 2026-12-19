@@ -63,6 +63,7 @@ Example completion:
 - `download_model`
 - `inspect_dataset`
 - `prepare_dataset` — materializes a validated local image folder, CSV/JSON/JSONL manifest, or pinned Hugging Face image dataset into split JSONL files and emits checksummed artifact events.
+- `run_baseline` — sends prepared test images to a configured llama.cpp OpenAI-compatible chat-completions endpoint and emits checksummed prediction/manifest artifacts.
 
 The Go model service also sends `cancel_download`, which the Python main loop handles. The `prepare_dataset` action is exposed through the Experiments screen for local folders, manifests, and pinned Hugging Face datasets; Hub image files are materialized into the run directory and their aggregate checksum is recorded in the manifest. It emits artifact events before its successful completion event. Baseline inference, adaptation, conversion, quantization, evaluation, and benchmarking are not registered actions yet.
 
