@@ -53,6 +53,16 @@ export function ExperimentsPage() {
     (runs ?? []).some((run) => run.status === 'queued' || run.status === 'running'),
   )
 
+  const runSummary = useMemo(() => {
+    const runs = Object.values(runsByExperiment).flat()
+    return {
+      total: runs.length,
+      active: runs.filter((run) => run.status === 'queued' || run.status === 'running').length,
+      completed: runs.filter((run) => run.status === 'succeeded').length,
+      failed: runs.filter((run) => run.status === 'failed').length,
+    }
+  }, [runsByExperiment])
+
   useEffect(() => {
     if (!hasActiveRuns) return
     const interval = window.setInterval(() => { void refresh() }, 1500)
@@ -163,6 +173,13 @@ export function ExperimentsPage() {
       />
 
       {error && !createOpen && <p role="alert" className="mb-5 rounded-[18px] border border-[#e0e3ea] bg-white px-5 py-4 text-[14px] font-semibold text-[#4c5366]">{error}</p>}
+
+      <div className="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <RunSummaryCard label="Configurations" value={experiments.length} detail="Saved experiment designs" accent="slate" />
+        <RunSummaryCard label="Dataset runs" value={runSummary.total} detail="Preparation executions" accent="blue" />
+        <RunSummaryCard label="In progress" value={runSummary.active} detail="Currently processing" accent="amber" />
+        <RunSummaryCard label="Completed" value={runSummary.completed} detail={runSummary.failed ? `${runSummary.failed} failed` : "Successful preparations"} accent="violet" />
+      </div>
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,.8fr)]">
         <section className="rounded-[28px] border border-[#e0e3ea] bg-[linear-gradient(145deg,#fff,#fafbfc)] p-6 shadow-[0_14px_30px_rgba(37,40,58,.09),0_1px_0_rgba(255,255,255,.95)_inset] sm:p-7">
@@ -355,6 +372,28 @@ export function ExperimentsPage() {
         </div>
       )}
     </>
+  )
+}
+
+function RunSummaryCard({ label, value, detail, accent }: { label: string; value: number; detail: string; accent: 'slate' | 'blue' | 'amber' | 'violet' }) {
+  const accents = {
+    slate: 'bg-[#f0f2f6] text-[#596176]',
+    blue: 'bg-[#edf1ff] text-[#5367d8]',
+    amber: 'bg-[#fff5e7] text-[#a66a22]',
+    violet: 'bg-[#f4efff] text-[#7654b5]',
+  }
+  return (
+    <div className="rounded-[22px] border border-[#e5e8ef] bg-white p-4 shadow-[0_8px_24px_rgba(32,38,58,.035)] sm:p-5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[12px] font-bold uppercase tracking-[.11em] text-[#8b92a4]">{label}</span>
+        <span className={`size-2 rounded-full ${accent === 'amber' ? 'bg-[#d99a42]' : accent === 'blue' ? 'bg-[#7183e7]' : accent === 'violet' ? 'bg-[#9a7bd1]' : 'bg-[#9ba3b4]'}`} />
+      </div>
+      <div className="mt-3 flex items-end justify-between gap-2">
+        <strong className="text-[30px] font-bold leading-none tracking-[-.05em] text-[#25283a] tabular-nums">{value}</strong>
+        <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${accents[accent]}`}>{accent === 'amber' ? 'LIVE' : accent === 'violet' ? 'OUTPUT' : accent === 'blue' ? 'RUNS' : 'SETUP'}</span>
+      </div>
+      <p className="mt-2 text-[12px] font-medium text-[#9299aa]">{detail}</p>
+    </div>
   )
 }
 
