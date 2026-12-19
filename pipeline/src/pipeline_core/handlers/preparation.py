@@ -265,17 +265,21 @@ def prepare_dataset(config: dict[str, Any]) -> dict[str, Any]:
     if not 16 <= resize_width <= 4096 or not 16 <= resize_height <= 4096:
         raise ValueError("Preprocessing dimensions must be between 16 and 4096 pixels.")
 
+    materialized_image_count = 0
+    materialized_images_checksum = ""
     if config.get("source_type") == "huggingface":
         image_files = sorted((output_dir / "source_images").glob("*.png"))
         image_digest = hashlib.sha256()
+        materialized_image_count = len(image_files)
         for image_path in image_files:
             image_digest.update(image_path.name.encode("utf-8"))
             image_digest.update(_checksum(image_path).encode("ascii"))
+        materialized_images_checksum = image_digest.hexdigest()
         artifacts.append({
             "kind": "dataset_source_images",
             "path": str((output_dir / "source_images").resolve()),
-            "checksum": image_digest.hexdigest(),
-            "record_count": len(image_files),
+            "checksum": materialized_images_checksum,
+            "record_count": materialized_image_count,
         })
 
     summary = {
@@ -292,6 +296,8 @@ def prepare_dataset(config: dict[str, Any]) -> dict[str, Any]:
         "seed": int(config.get("seed", 42)) if policy == "stratified" else None,
         "record_count": len(records),
         "source_fingerprint": source_fingerprint,
+        "materialized_image_count": materialized_image_count,
+        "materialized_images_checksum": materialized_images_checksum,
         "split_counts": split_counts,
         "labels": labels,
         "label_mapping": {label: str(label_mapping[label]).strip() for label in labels},
