@@ -234,7 +234,7 @@ def run_baseline(config: dict[str, Any], emit_fn: Callable[..., None] | None = N
              "checksum": checksum, "record_count": record_count},
             {"kind": "baseline_manifest", "path": str(summary_path),
              "checksum": hashlib.sha256(summary_path.read_bytes()).hexdigest(),
-             "record_count": len(rows)},
+             "record_count": record_count},
         ],
     }
 
