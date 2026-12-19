@@ -265,6 +265,19 @@ def prepare_dataset(config: dict[str, Any]) -> dict[str, Any]:
     if not 16 <= resize_width <= 4096 or not 16 <= resize_height <= 4096:
         raise ValueError("Preprocessing dimensions must be between 16 and 4096 pixels.")
 
+    if config.get("source_type") == "huggingface":
+        image_files = sorted((output_dir / "source_images").glob("*.png"))
+        image_digest = hashlib.sha256()
+        for image_path in image_files:
+            image_digest.update(image_path.name.encode("utf-8"))
+            image_digest.update(_checksum(image_path).encode("ascii"))
+        artifacts.append({
+            "kind": "dataset_source_images",
+            "path": str((output_dir / "source_images").resolve()),
+            "checksum": image_digest.hexdigest(),
+            "record_count": len(image_files),
+        })
+
     summary = {
         "experiment_id": str(config.get("experiment_id") or ""),
         "dataset_version_id": str(config.get("dataset_version_id") or ""),
