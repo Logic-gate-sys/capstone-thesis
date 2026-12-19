@@ -144,6 +144,26 @@ def test_baseline_rejects_invalid_endpoint_before_runtime_request(tmp_path, monk
         baseline._api_url("http://user:secret@127.0.0.1:8082/v1", "models")
 
 
+def test_baseline_rejects_test_labels_outside_experiment_mapping(tmp_path, monkeypatch):
+    manifest = tmp_path / "test.jsonl"
+    manifest.write_text(json.dumps({
+        "image": str(tmp_path / "missing.png"),
+        "label": "unexpected",
+    }) + "\n", encoding="utf-8")
+    monkeypatch.setattr(
+        baseline.urllib.request, "urlopen",
+        lambda *_args, **_kwargs: pytest.fail("invalid labels must fail before runtime calls"),
+    )
+    with pytest.raises(ValueError, match="not in the configured target labels"):
+        baseline.run_baseline({
+            "endpoint": "http://127.0.0.1:8082/v1",
+            "model": "qwen-vl",
+            "labels": ["positive", "negative"],
+            "test_manifest_path": str(manifest),
+            "output_dir": str(tmp_path / "baseline"),
+        })
+
+
 def test_worker_dispatch_emits_baseline_artifacts_before_success(tmp_path, monkeypatch, capsys):
     manifest = _prepared_test_split(tmp_path)
 
