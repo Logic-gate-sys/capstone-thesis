@@ -175,7 +175,7 @@ func (s *ExperimentService) RunBaseline(
 	}
 	endpoint = strings.TrimSpace(endpoint)
 	parsedEndpoint, err := url.ParseRequestURI(endpoint)
-	if err != nil || (parsedEndpoint.Scheme != "http" && parsedEndpoint.Scheme != "https") || parsedEndpoint.Host == "" || parsedEndpoint.RawQuery != "" || parsedEndpoint.Fragment != "" || !strings.HasSuffix(strings.TrimRight(parsedEndpoint.Path, "/"), "/v1") {
+	if err != nil || (parsedEndpoint.Scheme != "http" && parsedEndpoint.Scheme != "https") || parsedEndpoint.Host == "" || parsedEndpoint.User != nil || parsedEndpoint.RawQuery != "" || parsedEndpoint.Fragment != "" || !strings.HasSuffix(strings.TrimRight(parsedEndpoint.Path, "/"), "/v1") {
 		return store.ExperimentRun{}, errors.New("runtime endpoint must be an HTTP(S) base URL without query or fragment")
 	}
 	experiment, err := s.datasetStore.GetExperiment(experimentID)
