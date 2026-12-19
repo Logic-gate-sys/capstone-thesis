@@ -8,6 +8,7 @@ const (
 	ActionCancel         Actions = "cancel_download"
 	ActionInspectDataset Actions = "inspect_dataset"
 	ActionPrepareDataset Actions = "prepare_dataset"
+	ActionRunBaseline    Actions = "run_baseline"
 )
 
 type JobPayload struct {
