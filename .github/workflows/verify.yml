@@ -70,7 +70,7 @@ jobs:
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
       - name: Generate bindings and build frontend
         working-directory: app
-        run: task build:frontend
+        run: task common:build:frontend
       - name: Run focused frontend tests
         working-directory: app/frontend
         run: npm test
