@@ -38,6 +38,9 @@ jobs:
         with:
           go-version-file: app/go.mod
           cache-dependency-path: app/go.sum
+      - name: Prepare embedded frontend directory
+        working-directory: app
+        run: mkdir -p frontend/dist
       - name: Run Go tests
         working-directory: app
         run: go test ./...
