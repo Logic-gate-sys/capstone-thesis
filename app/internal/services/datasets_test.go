@@ -127,7 +127,83 @@ func TestExperimentRequiresMatchingValidatedDatasetConfiguration(t *testing.T) {
 	}
 }
 
+func TestPrepareDatasetPersistsRunProgressAndArtifacts(t *testing.T) {
+	db := newDatasetServiceTestDB(t)
+	datasetStore := store.NewDataset(db)
+	dataset := store.DatasetRecord{
+		ID: "dataset-run", Name: "Wound images", CaseName: "wound-triage",
+		SourceType: store.LocalImageFolder, SourceURI: "/data/wounds",
+	}
+	version := store.DatasetVersion{
+		ID: "version-run", DatasetID: dataset.ID, Label: "v1",
+		SourceRevision: "local", ValidationState: store.DatasetReady,
+		Config: store.DatasetSourceConfig{ImageColumn: "image", LabelColumn: "label", SplitColumn: "split"},
+		Metadata: store.DatasetMetadata{
+			RecordCount: 2,
+			Labels: []store.DatasetLabel{{Name: "healthy", Count: 2}},
+			Splits: []store.DatasetSplit{{Name: "train", Count: 2}},
+			Fingerprint: "fingerprint-run",
+		},
+	}
+	if err := datasetStore.CreateDataset(dataset, version); err != nil {
+		t.Fatal(err)
+	}
+	service := NewExperimentService(datasetStore, store.NewRunStore(db), workers.NewWorker(""), t.TempDir())
+	experiment, err := service.CreateExperiment(CreateExperimentRequest{
+		Name: "Baseline preparation", CaseName: dataset.CaseName, DatasetVersionID: version.ID,
+		Config: store.ExperimentConfig{
+			SplitPolicy: "native", LabelMapping: map[string]string{"healthy": "healthy"},
+			ResizeWidth: 224, ResizeHeight: 224,
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	run, err := service.PrepareDataset(experiment.ID)
+	if err != nil {
+		t.Fatalf("prepare dataset: %v", err)
+	}
+	if run.Status != store.RunQueued || run.JobID == "" {
+		t.Fatalf("unexpected initial run: %#v", run)
+	}
+	if _, err := service.PrepareDataset(experiment.ID); err == nil {
+		t.Fatal("expected duplicate active run to be rejected")
+	}
+
+	if err := service.ApplyWorkerEvent("progress", run.JobID, workers.RawEvent{
+		"progress": 0.05, "phase": "preparing_dataset", "message": "Preparing records",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.ApplyWorkerEvent("artifact", run.JobID, workers.RawEvent{
+		"kind": "dataset_split_train", "path": "/artifacts/train.jsonl",
+		"checksum": "sha256:test", "record_count": float64(2),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.ApplyWorkerEvent("complete", run.JobID, workers.RawEvent{
+		"status": "success", "message": "Prepared 2 records.",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	runs, err := service.ListRuns(experiment.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(runs) != 1 || runs[0].Status != store.RunSucceeded ||
+		runs[0].Progress != 1 || len(runs[0].Artifacts) != 1 ||
+		runs[0].Artifacts[0].Checksum != "sha256:test" {
+		t.Fatalf("unexpected persisted run: %#v", runs)
+	}
+}
+
 func newDatasetServiceTestStore(t *testing.T) *store.DatasetStore {
+	return store.NewDataset(newDatasetServiceTestDB(t))
+}
+
+func newDatasetServiceTestDB(t *testing.T) *sql.DB {
 	t.Helper()
 	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {
@@ -154,9 +230,22 @@ func newDatasetServiceTestStore(t *testing.T) *store.DatasetStore {
 			dataset_version_id TEXT NOT NULL, config_json TEXT NOT NULL,
 			created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 		);
+		CREATE TABLE experiment_runs (
+			id TEXT PRIMARY KEY, experiment_id TEXT NOT NULL, job_id TEXT NOT NULL UNIQUE,
+			status TEXT NOT NULL DEFAULT 'queued', progress REAL NOT NULL DEFAULT 0,
+			phase TEXT NOT NULL DEFAULT 'queued', message TEXT NOT NULL DEFAULT '',
+			output_dir TEXT NOT NULL, error TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, started_at TEXT,
+			completed_at TEXT
+		);
+		CREATE TABLE experiment_artifacts (
+			id TEXT PRIMARY KEY, run_id TEXT NOT NULL, kind TEXT NOT NULL, path TEXT NOT NULL,
+			checksum TEXT NOT NULL DEFAULT '', record_count INTEGER NOT NULL DEFAULT 0,
+			created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+		);
 	`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return store.NewDataset(db)
+	return db
 }
