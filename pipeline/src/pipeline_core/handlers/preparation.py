@@ -20,7 +20,8 @@ SPLITS = ("train", "validation", "test")
 
 def _records(config: dict[str, Any], output_dir: Path) -> tuple[list[dict[str, str]], str]:
     source_type = config.get("source_type")
-    source_uri = Path(str(config.get("source_uri") or "")).expanduser().resolve()
+    source_uri_value = str(config.get("source_uri") or "").strip()
+    source_uri = Path(source_uri_value).expanduser().resolve()
     source_config = config.get("dataset_config") or {}
 
     if source_type == "local_folder":
@@ -47,7 +48,7 @@ def _records(config: dict[str, Any], output_dir: Path) -> tuple[list[dict[str, s
         cache_dir = str(source_config.get("cache_dir") or "").strip()
         if cache_dir:
             options["cache_dir"] = cache_dir
-        loaded = load_dataset(str(config.get("source_uri") or "").strip(), **options)
+        loaded = load_dataset(source_uri_value, **options)
         splits = loaded if isinstance(loaded, dict) else {"train": loaded}
         if not splits:
             raise ValueError("Hugging Face dataset has no splits.")
@@ -102,7 +103,7 @@ def _records(config: dict[str, Any], output_dir: Path) -> tuple[list[dict[str, s
                     "split": normalized_split,
                 })
         fingerprint = hashlib.sha256(
-            f"{config.get('source_uri', '').strip()}\\0{revision}\\0{source_config.get('subset', '')}".encode()
+            f"{source_uri_value}\0{revision}\0{source_config.get('subset', '')}".encode()
         ).hexdigest()
         return output, fingerprint
 
