@@ -21,7 +21,7 @@ Legend: **Implemented** = working code path exists; **Partial** = supporting pie
 | Evaluation | Not implemented | Results screen contains presentation-only sample values. | Task metrics, confusion matrix, calibration, subgroup metrics, paired predictions, uncertainty. |
 | Hardware benchmarking | Not implemented | No benchmark handler is registered. | Device/runtime metadata, latency, throughput, memory, temperature, network evidence. |
 | Reports/export | Not implemented | Results export is not backed by report generation. | Export predictions, metrics, human-readable report, and provenance. |
-| Documentation/help | Partial | Repository docs are being expanded; in-app Help is not yet connected. | Contextual help and docs kept in sync with shipped workflows. |
+| Documentation/help | Partial | Repository guides and an in-app Help screen are available. | Add contextual help and keep docs in sync with shipped workflows. |
 
 ## Acceptance criteria for a complete feature
 
