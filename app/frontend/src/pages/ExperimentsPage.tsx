@@ -49,6 +49,16 @@ export function ExperimentsPage() {
 
   useEffect(() => { void refresh() }, [refresh])
 
+  const hasActiveRuns = Object.values(runsByExperiment).some((runs) =>
+    (runs ?? []).some((run) => run.status === 'queued' || run.status === 'running'),
+  )
+
+  useEffect(() => {
+    if (!hasActiveRuns) return
+    const interval = window.setInterval(() => { void refresh() }, 1500)
+    return () => window.clearInterval(interval)
+  }, [hasActiveRuns, refresh])
+
   const readyVersions = useMemo(
     () => datasets.flatMap((dataset) => (dataset.versions ?? [])
       .filter((version) => version.validation_state === 'ready')
@@ -208,8 +218,8 @@ export function ExperimentsPage() {
                     </div>
                     {run.message && <p className="mt-2 text-[12px] leading-5 text-[#697187]">{run.message}</p>}
                     {run.error && <p role="alert" className="mt-2 text-[12px] leading-5 text-[#9a5149]">{run.error}</p>}
-                    {run.artifacts.length > 0 && (
-                      <p className="mt-2 text-[12px] text-[#697187]">{run.artifacts.length} dataset artifacts · checksummed</p>
+                    {(run.artifacts ?? []).length > 0 && (
+                      <p className="mt-2 text-[12px] text-[#697187]">{(run.artifacts ?? []).length} dataset artifacts · checksummed</p>
                     )}
                   </div>
                 ))}
