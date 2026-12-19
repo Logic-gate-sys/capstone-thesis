@@ -65,6 +65,8 @@ The Experiments screen currently saves an input configuration. It does **not** s
 
 A saved configuration is not a model-evaluation run and does not produce model metrics. For local image folders and manifests, select **Prepare dataset** on the saved configuration to create deterministic split files. The run panel shows progress, terminal status, and the generated checksummed artifacts. This operation prepares data only; it does not load a model or run inference. Hugging Face dataset preparation is not available yet.
 
+Prepared split files are written under the workbench artifact directory in `experiments/<experiment-id>/<run-id>/dataset/`. The manifest records the split policy, seed, label mapping, and requested image preprocessing settings. The original image files are not modified; a model-specific processor must apply image transformations during inference.
+
 ## 5. Overview and Results
 
 Until run execution and report generation are implemented, do not treat decorative examples or placeholder metrics as actual measurements. Results must eventually be linked to completed runs; export must only be available when a real report exists.
