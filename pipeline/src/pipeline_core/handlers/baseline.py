@@ -26,6 +26,8 @@ def _api_url(endpoint: str, resource: str) -> str:
         raise ValueError("Runtime endpoint must be an absolute HTTP(S) URL.")
     if parsed.query or parsed.fragment:
         raise ValueError("Runtime endpoint must not contain a query string or fragment.")
+    if parsed.username or parsed.password:
+        raise ValueError("Do not embed credentials in the runtime endpoint URL.")
     if not parsed.path.rstrip("/").endswith("/v1"):
         raise ValueError("Runtime endpoint must include the OpenAI-compatible /v1 path.")
     return endpoint.rstrip("/") + "/" + resource.lstrip("/")
