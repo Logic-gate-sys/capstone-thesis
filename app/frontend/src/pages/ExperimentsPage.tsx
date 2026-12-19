@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { ArrowRight, Check, FlaskConical, Plus, SlidersHorizontal, X } from 'lucide-react'
-import { CreateExperiment, ListExperiments } from '../../bindings/app/internal/services/experimentservice'
+import { ArrowRight, Check, FlaskConical, Play, Plus, SlidersHorizontal, X } from 'lucide-react'
+import { CreateExperiment, ListExperiments, ListRuns, PrepareDataset } from '../../bindings/app/internal/services/experimentservice'
 import { ListDatasets } from '../../bindings/app/internal/services/datasetservice'
-import type { DatasetRecord, ExperimentConfig, ExperimentRecord } from '../../bindings/app/internal/store/models'
+import type { DatasetRecord, ExperimentConfig, ExperimentRecord, ExperimentRun } from '../../bindings/app/internal/store/models'
 import { ExperimentRow } from '../components/ExperimentRow'
 import { PageIntro } from '../components/PageIntro'
 import { useAppDispatch, useAppSelector } from '../hooks'
@@ -13,6 +13,8 @@ export function ExperimentsPage() {
   const createOpen = useAppSelector((state) => state.ui.newExperimentOpen)
   const [datasets, setDatasets] = useState<DatasetRecord[]>([])
   const [experiments, setExperiments] = useState<ExperimentRecord[]>([])
+  const [runsByExperiment, setRunsByExperiment] = useState<Record<string, ExperimentRun[]>>({})
+  const [preparingID, setPreparingID] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -32,8 +34,11 @@ export function ExperimentsPage() {
   const refresh = useCallback(async () => {
     try {
       const [datasetResponse, experimentResponse] = await Promise.all([ListDatasets(), ListExperiments()])
+      const savedExperiments = experimentResponse ?? []
+      const runResponses = await Promise.all(savedExperiments.map((experiment) => ListRuns(experiment.id)))
       setDatasets(datasetResponse ?? [])
-      setExperiments(experimentResponse ?? [])
+      setExperiments(savedExperiments)
+      setRunsByExperiment(Object.fromEntries(savedExperiments.map((experiment, index) => [experiment.id, runResponses[index] ?? []])))
       setError(null)
     } catch (reason) {
       setError(`Could not load experiment data: ${reason instanceof Error ? reason.message : String(reason)}`)
@@ -84,6 +89,19 @@ export function ExperimentsPage() {
   const openCreate = () => {
     setError(null)
     dispatch(setNewExperimentOpen(true))
+  }
+
+  const handlePrepareDataset = async (experimentID: string) => {
+    setPreparingID(experimentID)
+    setError(null)
+    try {
+      await PrepareDataset(experimentID)
+      await refresh()
+    } catch (reason) {
+      setError(`Could not prepare dataset: ${reason instanceof Error ? reason.message : String(reason)}`)
+    } finally {
+      setPreparingID(null)
+    }
   }
 
   const handleCreate = async (event: FormEvent) => {
@@ -141,7 +159,7 @@ export function ExperimentsPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#edf0f4] pb-5">
             <div>
               <h2 className="text-[20px] font-bold">Saved configurations</h2>
-              <p className="mt-1 text-[14px] font-semibold text-[#9299aa]">Settings only — training and evaluation execution are not enabled yet.</p>
+              <p className="mt-1 text-[14px] font-semibold text-[#9299aa]">Dataset preparation is available; model inference, training, and evaluation are still under development.</p>
             </div>
             <span className="flex items-center gap-2 rounded-full bg-[#f1f3f6] px-3 py-2 text-[13px] font-bold text-[#697187]"><SlidersHorizontal size={15} /> {experiments.length} saved</span>
           </div>
@@ -169,6 +187,32 @@ export function ExperimentsPage() {
                 <span>Case: {experiment.case_name}</span>
                 <span>Seed: {experiment.config.seed}</span>
                 <span>{experiment.config.resize_width} × {experiment.config.resize_height}px</span>
+              </div>
+              <div className="ml-12 mt-4">
+                <button
+                  type="button"
+                  onClick={() => void handlePrepareDataset(experiment.id)}
+                  disabled={preparingID === experiment.id || (runsByExperiment[experiment.id] ?? []).some((run) => run.status === 'queued' || run.status === 'running')}
+                  className="inline-flex h-9 items-center gap-2 rounded-full border border-[#dfe3ea] px-4 text-[13px] font-bold text-[#4c5366] transition hover:bg-[#f6f7f9] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Play size={14} /> {preparingID === experiment.id ? 'Starting…' : 'Prepare dataset'}
+                </button>
+                {(runsByExperiment[experiment.id] ?? []).map((run) => (
+                  <div key={run.id} className="mt-3 rounded-2xl bg-[#f7f8fa] px-4 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+                      <span className="font-bold capitalize text-[#4c5366]">{run.status} · {run.phase}</span>
+                      <span className="tabular-nums text-[#9299aa]">{Math.round(run.progress * 100)}%</span>
+                    </div>
+                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#e7eaf0]">
+                      <div className="h-full rounded-full bg-[#68758a] transition-all" style={{ width: `${Math.max(0, Math.min(100, run.progress * 100))}%` }} />
+                    </div>
+                    {run.message && <p className="mt-2 text-[12px] leading-5 text-[#697187]">{run.message}</p>}
+                    {run.error && <p role="alert" className="mt-2 text-[12px] leading-5 text-[#9a5149]">{run.error}</p>}
+                    {run.artifacts.length > 0 && (
+                      <p className="mt-2 text-[12px] text-[#697187]">{run.artifacts.length} dataset artifacts · checksummed</p>
+                    )}
+                  </div>
+                ))}
               </div>
             </div>
           ))}
