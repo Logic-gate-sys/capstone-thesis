@@ -155,7 +155,7 @@ export function ModelsPage() {
       <PageIntro
         eyebrow="MODEL REGISTRY"
         title="Models"
-        description="Manage source checkpoints, adapters, and deployment artifacts."
+        description="Browse and cache Hugging Face checkpoints. Runtime compatibility is verified separately."
         action={
           <button
             type="button"
@@ -167,6 +167,14 @@ export function ModelsPage() {
           </button>
         }
       />
+
+      <div className="mb-5 flex items-start gap-3 rounded-[20px] border border-[#dfe5ff] bg-[linear-gradient(110deg,#f1f3ff,#fff)] px-4 py-4 sm:px-5">
+        <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-xl bg-[#e4e9ff] text-[#5367d8]"><Boxes size={17} /></span>
+        <div className="min-w-0">
+          <p className="text-[13px] font-bold text-[#35416f]">Checkpoint storage is not an inference runtime</p>
+          <p className="mt-1 text-[12px] leading-5 text-[#747d9c]">Downloads are stored as Hugging Face snapshots. GGUF models and their vision projector files require a compatible llama.cpp runtime; this registry does not launch that runtime yet.</p>
+        </div>
+      </div>
 
       <form onSubmit={handleSearchSubmit} className="mb-5 flex h-12 items-center gap-3 rounded-[18px] border border-[#e0e3ea] bg-white px-4 shadow-[0_8px_20px_rgba(37,40,58,.055)]">
         <Search size={18} className="text-[#9299aa]" />
