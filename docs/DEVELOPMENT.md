@@ -78,7 +78,7 @@ Keep model-specific work in Python handlers and application orchestration in Go 
 
 1. Define its action name in `app/internal/events/events.go`.
 2. Add a focused Python handler under `pipeline/src/pipeline_core/handlers/`.
-3. Register it in `ACTION_HANDLERS` in `pipeline/src/pipeline_core/workers.py`.
+3. Register it in `ACTION_HANDLERS` in `pipeline/src/pipeline_core/workers.py` and route it to the appropriate executor in `pipeline/src/main.py`.
 4. Define and validate a stable input manifest.
 5. Emit structured progress, artifact, completion, and error events.
 6. Add a Go service method to validate and enqueue the job.
