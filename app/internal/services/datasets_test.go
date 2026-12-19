@@ -289,6 +289,9 @@ func TestRunBaselineRequiresPreparedTestSplitAndQueuesDurableRun(t *testing.T) {
 	if _, err := service.RunBaseline(experiment.ID, prepared.ID, "file:///tmp", ""); err == nil {
 		t.Fatal("expected invalid runtime endpoint to be rejected")
 	}
+	if _, err := service.RunBaseline(experiment.ID, prepared.ID, "http://user:secret@127.0.0.1:8082/v1", ""); err == nil {
+		t.Fatal("expected embedded runtime credentials to be rejected")
+	}
 	if _, err := service.RunBaseline(experiment.ID, baseline.ID, "http://127.0.0.1:8082/v1", ""); err == nil {
 		t.Fatal("expected a baseline run without a dataset manifest to be rejected")
 	}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { ArrowRight, Check, FlaskConical, Play, Plus, SlidersHorizontal, X } from 'lucide-react'
-import { CreateExperiment, ListExperiments, ListRuns, PrepareDataset } from '../../bindings/app/internal/services/experimentservice'
+import { CreateExperiment, ListExperiments, ListRuns, PrepareDataset, RunBaseline } from '../../bindings/app/internal/services/experimentservice'
 import { ListDatasets } from '../../bindings/app/internal/services/datasetservice'
 import type { DatasetRecord, ExperimentConfig, ExperimentRecord, ExperimentRun } from '../../bindings/app/internal/store/models'
 import { ExperimentRow } from '../components/ExperimentRow'
@@ -15,6 +15,10 @@ export function ExperimentsPage() {
   const [experiments, setExperiments] = useState<ExperimentRecord[]>([])
   const [runsByExperiment, setRunsByExperiment] = useState<Record<string, ExperimentRun[]>>({})
   const [preparingID, setPreparingID] = useState<string | null>(null)
+  const [baselineTarget, setBaselineTarget] = useState<{ experimentID: string; preparedRunID: string } | null>(null)
+  const [baselineEndpoint, setBaselineEndpoint] = useState('http://127.0.0.1:8082/v1')
+  const [baselineModel, setBaselineModel] = useState('')
+  const [baselineStarting, setBaselineStarting] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -124,6 +128,28 @@ export function ExperimentsPage() {
     }
   }
 
+  const handleRunBaseline = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!baselineTarget) return
+    setBaselineStarting(true)
+    setError(null)
+    try {
+      await RunBaseline(
+        baselineTarget.experimentID,
+        baselineTarget.preparedRunID,
+        baselineEndpoint.trim(),
+        baselineModel.trim(),
+      )
+      setBaselineTarget(null)
+      setBaselineModel('')
+      await refresh()
+    } catch (reason) {
+      setError(`Could not start baseline inference: ${reason instanceof Error ? reason.message : String(reason)}`)
+    } finally {
+      setBaselineStarting(false)
+    }
+  }
+
   const handleCreate = async (event: FormEvent) => {
     event.preventDefault()
     if (!selected) {
@@ -172,13 +198,13 @@ export function ExperimentsPage() {
         }
       />
 
-      {error && !createOpen && <p role="alert" className="mb-5 rounded-[18px] border border-[#e0e3ea] bg-white px-5 py-4 text-[14px] font-semibold text-[#4c5366]">{error}</p>}
+      {error && !createOpen && !baselineTarget && <p role="alert" className="mb-5 rounded-[18px] border border-[#e0e3ea] bg-white px-5 py-4 text-[14px] font-semibold text-[#4c5366]">{error}</p>}
 
       <div className="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
         <RunSummaryCard label="Configurations" value={experiments.length} detail="Saved experiment designs" accent="slate" />
-        <RunSummaryCard label="Dataset runs" value={runSummary.total} detail="Preparation executions" accent="blue" />
+        <RunSummaryCard label="Runs" value={runSummary.total} detail="Preparation + inference" accent="blue" />
         <RunSummaryCard label="In progress" value={runSummary.active} detail="Currently processing" accent="amber" />
-        <RunSummaryCard label="Completed" value={runSummary.completed} detail={runSummary.failed ? `${runSummary.failed} failed` : "Successful preparations"} accent="violet" />
+        <RunSummaryCard label="Completed" value={runSummary.completed} detail={runSummary.failed ? `${runSummary.failed} failed` : "Successful executions"} accent="violet" />
       </div>
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,.8fr)]">
@@ -186,7 +212,7 @@ export function ExperimentsPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#edf0f4] pb-5">
             <div>
               <h2 className="text-[20px] font-bold">Saved configurations</h2>
-              <p className="mt-1 text-[14px] font-semibold text-[#9299aa]">Dataset preparation is available; model inference, training, and evaluation are still under development.</p>
+              <p className="mt-1 text-[14px] font-semibold text-[#9299aa]">Dataset preparation and zero-shot baseline predictions are available; training and evaluation remain in development.</p>
             </div>
             <span className="flex items-center gap-2 rounded-full bg-[#f1f3f6] px-3 py-2 text-[13px] font-bold text-[#697187]"><SlidersHorizontal size={15} /> {experiments.length} saved</span>
           </div>
@@ -235,6 +261,18 @@ export function ExperimentsPage() {
                     </div>
                     {run.message && <p className="mt-2 text-[12px] leading-5 text-[#697187]">{run.message}</p>}
                     {run.error && <p role="alert" className="mt-2 text-[12px] leading-5 text-[#9a5149]">{run.error}</p>}
+                    {run.status === 'succeeded' && (run.artifacts ?? []).some((artifact) => artifact.kind === 'dataset_manifest') && (
+                      <div className="mt-3 border-t border-[#e7eaf0] pt-3">
+                        <button
+                          type="button"
+                          onClick={() => { setBaselineTarget({ experimentID: experiment.id, preparedRunID: run.id }); setError(null) }}
+                          disabled={(runsByExperiment[experiment.id] ?? []).some((candidate) => candidate.status === 'queued' || candidate.status === 'running')}
+                          className="inline-flex h-9 items-center gap-2 rounded-full bg-[#5367d8] px-4 text-[12px] font-bold text-white shadow-[0_5px_12px_rgba(83,103,216,.16)] transition hover:bg-[#465ac8] disabled:cursor-not-allowed disabled:opacity-45"
+                        >
+                          <Play size={13} /> Run baseline on test split
+                        </button>
+                      </div>
+                    )}
                     {(run.artifacts ?? []).length > 0 && (
                       <div className="mt-3 space-y-2 border-t border-[#e7eaf0] pt-3">
                         <p className="text-[11px] font-bold uppercase tracking-wide text-[#9299aa]">Generated artifacts</p>
@@ -262,13 +300,46 @@ export function ExperimentsPage() {
           <div className="mt-6 space-y-4">
             <InfoRow title="Dataset provenance" description="Source revision and fingerprint are stored with each version." />
             <InfoRow title="Split policy" description="Keep native splits or save deterministic stratified ratios and a seed." />
-            <InfoRow title="Preprocessing" description="Record source-label mapping and image dimensions in the prepared manifest for the model processor." />
+            <InfoRow title="Preprocessing" description="Record source-label mapping and image dimensions; the active runtime applies its own vision preprocessing." />
           </div>
           <button type="button" onClick={openCreate} className="mt-7 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#25283a] text-[14px] font-bold text-white">
             Create dataset configuration <ArrowRight size={17} />
           </button>
         </section>
       </div>
+
+      {baselineTarget && (
+        <div className="fixed inset-0 z-[55] grid place-items-center overflow-y-auto bg-[#20263a]/45 p-4 backdrop-blur-[3px]">
+          <form role="dialog" aria-modal="true" aria-labelledby="baseline-title" onSubmit={handleRunBaseline} className="my-auto w-full max-w-[540px] rounded-[26px] border border-[#e5e8ef] bg-white p-6 shadow-[0_28px_80px_rgba(32,38,58,.24)] sm:p-7">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[.16em] text-[#7180d8]">Baseline inference</p>
+                <h2 id="baseline-title" className="mt-2 text-[22px] font-bold tracking-[-.035em] text-[#25283a]">Connect llama.cpp runtime</h2>
+                <p className="mt-2 text-[13px] leading-6 text-[#7c8498]">Run zero-shot predictions against the prepared test split. No training or evaluation metrics are produced in this stage.</p>
+              </div>
+              <button type="button" title="Close" onClick={() => setBaselineTarget(null)} disabled={baselineStarting} className="grid size-9 shrink-0 place-items-center rounded-full text-[#9299aa] hover:bg-[#f3f5f7] disabled:opacity-50"><X size={18} /></button>
+            </div>
+            <div className="mt-6 space-y-4">
+              <Field label="OpenAI-compatible API base URL">
+                <input required type="url" value={baselineEndpoint} onChange={(event) => setBaselineEndpoint(event.target.value)} placeholder="http://127.0.0.1:8082/v1" className={inputClass} />
+              </Field>
+              <Field label="Model ID (optional)">
+                <input value={baselineModel} onChange={(event) => setBaselineModel(event.target.value)} placeholder="Leave blank to use the first model exposed by /v1/models" className={inputClass} />
+              </Field>
+            </div>
+            <div className="mt-5 rounded-[16px] border border-[#e8ebf7] bg-[#f6f7ff] px-4 py-3">
+              <p className="text-[12px] font-semibold leading-5 text-[#59658e]">Images are sent to the endpoint above. Use a trusted local llama.cpp server when working with private research data. Saved resize/normalization settings are not enforced by this runner; llama.cpp applies the loaded model's vision preprocessing. Reported confidence is model-generated and is not calibrated.</p>
+            </div>
+            {error && <p role="alert" className="mt-4 rounded-xl border border-[#e5e8ef] bg-[#f7f8fb] px-4 py-3 text-[13px] font-semibold text-[#697187]">{error}</p>}
+            <div className="mt-6 flex justify-end gap-2 border-t border-[#edf0f4] pt-5">
+              <button type="button" onClick={() => setBaselineTarget(null)} disabled={baselineStarting} className="h-10 rounded-full px-4 text-[13px] font-bold text-[#697187]">Cancel</button>
+              <button type="submit" disabled={baselineStarting || !baselineEndpoint.trim()} className="flex h-10 items-center gap-2 rounded-full bg-[#5367d8] px-5 text-[13px] font-bold text-white shadow-[0_6px_14px_rgba(83,103,216,.18)] disabled:opacity-60">
+                <Play size={14} /> {baselineStarting ? 'Starting…' : 'Start baseline'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {createOpen && (
         <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[#25283a]/35 p-4" onMouseDown={(event) => {

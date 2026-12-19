@@ -16,10 +16,10 @@ export function ResultsPage() {
           </div>
           <h2 className="mt-5 text-[20px] font-bold">No experiment results yet</h2>
           <p className="mt-3 text-[14px] leading-6 text-[#697187]">
-            The current workbench can save experiment configurations, but it does not yet execute baseline inference, adaptation, quantization, or evaluation. This page will display results only after those runs are implemented and persisted.
+            Baseline inference now saves per-image predictions under the corresponding experiment run. This page is reserved for evaluation reports and model comparisons; metrics will appear here only after the evaluation stage is implemented.
           </p>
           <p className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#f7f8fa] px-4 py-2 text-[13px] font-semibold text-[#697187]">
-            <AlertCircle size={15} /> No placeholder metrics are shown as research evidence.
+            <AlertCircle size={15} /> Predictions are not evaluation metrics, and no placeholder scores are shown as research evidence.
           </p>
         </div>
       </section>

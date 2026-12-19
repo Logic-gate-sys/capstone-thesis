@@ -1,13 +1,15 @@
 import base64
 import hashlib
+import io
 import json
-import mimetypes
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any, Callable
+
+from PIL import Image
 
 
 DEFAULT_PROMPT = (
@@ -24,6 +26,10 @@ def _api_url(endpoint: str, resource: str) -> str:
         raise ValueError("Runtime endpoint must be an absolute HTTP(S) URL.")
     if parsed.query or parsed.fragment:
         raise ValueError("Runtime endpoint must not contain a query string or fragment.")
+    if parsed.username or parsed.password:
+        raise ValueError("Do not embed credentials in the runtime endpoint URL.")
+    if not parsed.path.rstrip("/").endswith("/v1"):
+        raise ValueError("Runtime endpoint must include the OpenAI-compatible /v1 path.")
     return endpoint.rstrip("/") + "/" + resource.lstrip("/")
 
 
@@ -118,8 +124,9 @@ def run_baseline(config: dict[str, Any], emit_fn: Callable[..., None] | None = N
     if len(allowed_labels) < 2:
         raise ValueError("At least two target labels are required for classification.")
 
-    rows = [json.loads(line) for line in test_manifest.read_text(encoding="utf-8").splitlines() if line.strip()]
-    if not rows:
+    with test_manifest.open("r", encoding="utf-8") as source:
+        record_count = sum(1 for line in source if line.strip())
+    if record_count == 0:
         raise ValueError("The prepared test split contains no records.")
     predictions_path = output_dir / "predictions.jsonl"
     temporary_path = output_dir / "predictions.jsonl.tmp"
@@ -129,82 +136,122 @@ def run_baseline(config: dict[str, Any], emit_fn: Callable[..., None] | None = N
     error_counts: dict[str, int] = {}
     total_latency_ms = 0.0
 
-    with temporary_path.open("w", encoding="utf-8") as output:
-        for index, row in enumerate(rows, start=1):
-            image_path = Path(str(row.get("image") or "")).expanduser().resolve()
-            if not image_path.is_file():
-                raise ValueError(f"Test record {index} references a missing image: {image_path}")
-            true_label = str(row.get("label") or "").strip()
-            if not true_label:
-                raise ValueError(f"Test record {index} has no ground-truth label.")
-            mime_type = mimetypes.guess_type(image_path.name)[0] or "application/octet-stream"
-            image_data = base64.b64encode(image_path.read_bytes()).decode("ascii")
-            request_payload = {
-                "model": model,
-                "messages": [{
-                    "role": "user",
-                    "content": [
-                        {"type": "text", "text": prompt + "\nAllowed labels: " + ", ".join(sorted(allowed_labels))},
-                        {"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{image_data}"}},
-                    ],
-                }],
-                "temperature": 0,
-                "max_tokens": 128,
-            }
-            request_started = time.perf_counter()
-            response = _request_json(_api_url(endpoint, "chat/completions"), request_payload)
-            latency_ms = (time.perf_counter() - request_started) * 1000
-            total_latency_ms += latency_ms
-            raw_output = _extract_content(response)
-            predicted_label, confidence, status = _parse_prediction(raw_output, allowed_labels)
-            if status == "ok":
-                valid_count += 1
-            else:
-                error_counts[status] = error_counts.get(status, 0) + 1
-            output.write(json.dumps({
-                "image": str(image_path),
-                "true_label": true_label,
-                "predicted_label": predicted_label,
-                "confidence": confidence,
-                "status": status,
-                "latency_ms": round(latency_ms, 2),
-                "raw_output": raw_output,
-            }, ensure_ascii=False) + "\n")
-            output.flush()
-            if emit_fn is not None:
-                emit_fn("progress", job_id, phase="baseline_inference",
-                        progress=index / len(rows),
-                        message=f"Processed {index:,} of {len(rows):,} test images.")
+    try:
+        with temporary_path.open("w", encoding="utf-8") as output:
+            with test_manifest.open("r", encoding="utf-8") as source:
+                index = 0
+                for line_number, line in enumerate(source, start=1):
+                    if not line.strip():
+                        continue
+                    index += 1
+                    try:
+                        row = json.loads(line)
+                    except json.JSONDecodeError as error:
+                        raise ValueError(f"Prepared test split has invalid JSON on line {line_number}.") from error
+                    if not isinstance(row, dict):
+                        raise ValueError(f"Prepared test record on line {line_number} must be a JSON object.")
+                    image_path = Path(str(row.get("image") or "")).expanduser().resolve()
+                    if not image_path.is_file():
+                        raise ValueError(f"Test record {index} references a missing image: {image_path}")
+                    true_label = str(row.get("label") or "").strip()
+                    if not true_label:
+                        raise ValueError(f"Test record {index} has no ground-truth label.")
+                    if true_label not in allowed_labels:
+                        raise ValueError(f"Test record {index} label {true_label!r} is not in the configured target labels.")
+                    try:
+                        with Image.open(image_path) as source_image:
+                            image_buffer = io.BytesIO()
+                            source_image.convert("RGB").save(image_buffer, format="PNG")
+                    except Exception as error:
+                        raise ValueError(f"Cannot prepare test image {image_path}: {error}") from error
+                    image_data = base64.b64encode(image_buffer.getvalue()).decode("ascii")
+                    request_payload = {
+                        "model": model,
+                        "messages": [{
+                            "role": "user",
+                            "content": [
+                                {"type": "text", "text": prompt + "\nAllowed labels: " + ", ".join(sorted(allowed_labels))},
+                                {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{image_data}"}},
+                            ],
+                        }],
+                        "temperature": 0,
+                        "max_tokens": 128,
+                    }
+                    request_started = time.perf_counter()
+                    response = _request_json(_api_url(endpoint, "chat/completions"), request_payload)
+                    latency_ms = (time.perf_counter() - request_started) * 1000
+                    total_latency_ms += latency_ms
+                    raw_output = _extract_content(response)
+                    predicted_label, confidence, status = _parse_prediction(raw_output, allowed_labels)
+                    if status == "ok":
+                        valid_count += 1
+                    else:
+                        error_counts[status] = error_counts.get(status, 0) + 1
+                    output.write(json.dumps({
+                        "image": str(image_path),
+                        "true_label": true_label,
+                        "predicted_label": predicted_label,
+                        "confidence": confidence,
+                        "status": status,
+                        "latency_ms": round(latency_ms, 2),
+                        "raw_output": raw_output,
+                    }, ensure_ascii=False) + "\n")
+                    output.flush()
+                    if emit_fn is not None:
+                        emit_fn("progress", job_id, phase="baseline_inference",
+                                progress=index / record_count,
+                                message=f"Processed {index:,} of {record_count:,} test images.")
+        temporary_path.replace(predictions_path)
+    except Exception:
+        temporary_path.unlink(missing_ok=True)
+        raise
 
-    temporary_path.replace(predictions_path)
-    checksum = hashlib.sha256(predictions_path.read_bytes()).hexdigest()
+    digest = hashlib.sha256()
+    with predictions_path.open("rb") as predictions_file:
+        for chunk in iter(lambda: predictions_file.read(1024 * 1024), b""):
+            digest.update(chunk)
+    checksum = digest.hexdigest()
     summary = {
         "stage": "baseline_inference",
+        "experiment_id": str(config.get("experiment_id") or ""),
+        "dataset_version_id": str(config.get("dataset_version_id") or ""),
+        "prepared_run_id": str(config.get("prepared_run_id") or ""),
+        "source_revision": str(config.get("source_revision") or ""),
         "runtime": "llama.cpp OpenAI-compatible API",
         "endpoint": endpoint,
         "model": model,
         "prompt": prompt,
+        "input_image_encoding": "Each source image is encoded as RGB PNG in memory; source files are not modified.",
         "test_manifest": str(test_manifest),
-        "prediction_count": len(rows),
+        "prediction_count": record_count,
         "valid_prediction_count": valid_count,
-        "invalid_prediction_count": len(rows) - valid_count,
+        "invalid_prediction_count": record_count - valid_count,
         "invalid_prediction_reasons": error_counts,
-        "mean_latency_ms": round(total_latency_ms / len(rows), 2),
+        "mean_latency_ms": round(total_latency_ms / record_count, 2),
         "elapsed_seconds": round(time.perf_counter() - started, 3),
         "predictions_checksum": checksum,
+        "preprocessing": {
+            "processor": "llama.cpp server vision pipeline",
+            "experiment_resize_settings_applied": False,
+            "requested_resize_width": config.get("resize_width"),
+            "requested_resize_height": config.get("resize_height"),
+            "requested_normalize_images": config.get("normalize_images"),
+            "note": "Saved resize/normalization settings are metadata only in this baseline runner; the server applies its model-specific vision preprocessing.",
+        },
         "confidence_semantics": "Model-reported confidence; not calibrated.",
         "note": "Predictions only. This stage does not calculate evaluation metrics.",
     }
     summary_path = output_dir / "baseline_manifest.json"
     summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+
     return {
         "summary": summary,
         "artifacts": [
             {"kind": "baseline_predictions", "path": str(predictions_path),
-             "checksum": checksum, "record_count": len(rows)},
+             "checksum": checksum, "record_count": record_count},
             {"kind": "baseline_manifest", "path": str(summary_path),
              "checksum": hashlib.sha256(summary_path.read_bytes()).hexdigest(),
-             "record_count": len(rows)},
+             "record_count": record_count},
         ],
     }
 

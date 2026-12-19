@@ -1,6 +1,5 @@
 import json
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 from PIL import Image
@@ -56,6 +55,13 @@ def test_baseline_uses_llama_cpp_chat_api_and_writes_predictions(tmp_path, monke
         "endpoint": "http://127.0.0.1:8082/v1",
         "model": "qwen-vl",
         "labels": ["negative", "positive"],
+        "experiment_id": "exp-1",
+        "dataset_version_id": "version-1",
+        "prepared_run_id": "run-prep-1",
+        "source_revision": "dataset-sha",
+        "resize_width": 224,
+        "resize_height": 224,
+        "normalize_images": True,
         "test_manifest_path": str(manifest),
         "output_dir": str(tmp_path / "baseline"),
     }, emit_fn=lambda *args, **kwargs: events.append((args, kwargs)), job_id="run-1")
@@ -71,6 +77,10 @@ def test_baseline_uses_llama_cpp_chat_api_and_writes_predictions(tmp_path, monke
     assert prediction["status"] == "ok"
     assert result["summary"]["prediction_count"] == 1
     assert result["summary"]["valid_prediction_count"] == 1
+    assert result["summary"]["dataset_version_id"] == "version-1"
+    assert result["summary"]["source_revision"] == "dataset-sha"
+    assert result["summary"]["preprocessing"]["experiment_resize_settings_applied"] is False
+    assert result["summary"]["preprocessing"]["requested_resize_width"] == 224
     assert len(result["artifacts"]) == 2
     assert events[-1][0][0] == "progress"
 
@@ -128,6 +138,29 @@ def test_baseline_rejects_invalid_endpoint_before_runtime_request(tmp_path, monk
             "test_manifest_path": str(manifest),
             "output_dir": str(tmp_path / "baseline"),
         })
+    with pytest.raises(ValueError, match="/v1 path"):
+        baseline._api_url("http://127.0.0.1:8082", "models")
+    with pytest.raises(ValueError, match="Do not embed credentials"):
+        baseline._api_url("http://user:secret@127.0.0.1:8082/v1", "models")
+
+
+def test_baseline_rejects_test_labels_outside_experiment_mapping(tmp_path, monkeypatch):
+    manifest = _prepared_test_split(tmp_path)
+    row = json.loads(manifest.read_text(encoding="utf-8"))
+    row["label"] = "unexpected"
+    manifest.write_text(json.dumps(row) + "\n", encoding="utf-8")
+    monkeypatch.setattr(
+        baseline.urllib.request, "urlopen",
+        lambda *_args, **_kwargs: pytest.fail("invalid labels must fail before runtime calls"),
+    )
+    with pytest.raises(ValueError, match="not in the configured target labels"):
+        baseline.run_baseline({
+            "endpoint": "http://127.0.0.1:8082/v1",
+            "model": "qwen-vl",
+            "labels": ["positive", "negative"],
+            "test_manifest_path": str(manifest),
+            "output_dir": str(tmp_path / "baseline"),
+        })
 
 
 def test_worker_dispatch_emits_baseline_artifacts_before_success(tmp_path, monkeypatch, capsys):
@@ -141,7 +174,13 @@ def test_worker_dispatch_emits_baseline_artifacts_before_success(tmp_path, monke
             return False
 
         def read(self):
-            return b'{"choices":[{"message":{"content":"{\\"predicted_label\\":\\"positive\\"}"}}]}'
+            return json.dumps({
+                "choices": [{
+                    "message": {
+                        "content": json.dumps({"predicted_label": "positive"}),
+                    },
+                }],
+            }).encode()
 
     monkeypatch.setattr(baseline.urllib.request, "urlopen", lambda *_args, **_kwargs: FakeResponse())
     process_job(json.dumps({
