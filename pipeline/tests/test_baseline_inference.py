@@ -140,6 +140,8 @@ def test_baseline_rejects_invalid_endpoint_before_runtime_request(tmp_path, monk
         })
     with pytest.raises(ValueError, match="/v1 path"):
         baseline._api_url("http://127.0.0.1:8082", "models")
+    with pytest.raises(ValueError, match="Do not embed credentials"):
+        baseline._api_url("http://user:secret@127.0.0.1:8082/v1", "models")
 
 
 def test_worker_dispatch_emits_baseline_artifacts_before_success(tmp_path, monkeypatch, capsys):
