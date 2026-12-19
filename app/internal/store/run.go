@@ -134,6 +134,25 @@ func (s *RunStore) FailInterruptedRuns() error {
 	return nil
 }
 
+func (s *RunStore) GetRunByJobID(jobID string) (ExperimentRun, error) {
+	var run ExperimentRun
+	err := s.db.QueryRow(
+		`SELECT id, experiment_id, job_id, status, progress, phase, message,
+		 output_dir, error, created_at, COALESCE(started_at, ''),
+		 COALESCE(completed_at, '')
+		FROM experiment_runs WHERE job_id = ?`,
+		jobID,
+	).Scan(
+		&run.ID, &run.ExperimentID, &run.JobID, &run.Status, &run.Progress,
+		&run.Phase, &run.Message, &run.OutputDir, &run.Error, &run.CreatedAt,
+		&run.StartedAt, &run.CompletedAt,
+	)
+	if err != nil {
+		return ExperimentRun{}, err
+	}
+	return run, nil
+}
+
 func (s *RunStore) ListRuns(experimentID string) ([]ExperimentRun, error) {
 	rows, err := s.db.Query(
 		`SELECT id, experiment_id, job_id, status, progress, phase, message,
