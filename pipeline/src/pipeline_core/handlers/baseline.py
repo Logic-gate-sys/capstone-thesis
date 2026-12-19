@@ -115,8 +115,8 @@ def run_baseline(config: dict[str, Any], emit_fn: Callable[..., None] | None = N
     output_dir.mkdir(parents=True, exist_ok=True)
     model = _resolve_model(endpoint, requested_model)
     allowed_labels = {str(label).strip() for label in config.get("labels", []) if str(label).strip()}
-    if not allowed_labels:
-        raise ValueError("At least one target label is required.")
+    if len(allowed_labels) < 2:
+        raise ValueError("At least two target labels are required for classification.")
 
     rows = [json.loads(line) for line in test_manifest.read_text(encoding="utf-8").splitlines() if line.strip()]
     if not rows:
@@ -192,6 +192,7 @@ def run_baseline(config: dict[str, Any], emit_fn: Callable[..., None] | None = N
         "mean_latency_ms": round(total_latency_ms / len(rows), 2),
         "elapsed_seconds": round(time.perf_counter() - started, 3),
         "predictions_checksum": checksum,
+        "confidence_semantics": "Model-reported confidence; not calibrated.",
         "note": "Predictions only. This stage does not calculate evaluation metrics.",
     }
     summary_path = output_dir / "baseline_manifest.json"
