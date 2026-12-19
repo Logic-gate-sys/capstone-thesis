@@ -165,7 +165,6 @@ func (s *RunStore) ListRuns(experimentID string) ([]ExperimentRun, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list experiment runs: %w", err)
 	}
-	defer rows.Close()
 
 	var runs []ExperimentRun
 	for rows.Next() {
@@ -175,15 +174,28 @@ func (s *RunStore) ListRuns(experimentID string) ([]ExperimentRun, error) {
 			&run.Phase, &run.Message, &run.OutputDir, &run.Error, &run.CreatedAt,
 			&run.StartedAt, &run.CompletedAt,
 		); err != nil {
+			_ = rows.Close()
 			return nil, fmt.Errorf("scan experiment run: %w", err)
-		}
-		run.Artifacts, err = s.listArtifacts(run.ID)
-		if err != nil {
-			return nil, err
 		}
 		runs = append(runs, run)
 	}
-	return runs, rows.Err()
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, err
+	}
+	if err := rows.Close(); err != nil {
+		return nil, fmt.Errorf("close experiment run rows: %w", err)
+	}
+
+	// Load child artifacts only after closing the parent cursor. This avoids
+	// holding a SQLite connection while issuing nested queries on the pool.
+	for i := range runs {
+		runs[i].Artifacts, err = s.listArtifacts(runs[i].ID)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return runs, nil
 }
 
 func (s *RunStore) HasActiveRun(experimentID string) (bool, error) {
