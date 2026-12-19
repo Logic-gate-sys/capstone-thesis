@@ -71,6 +71,9 @@ CREATE TABLE IF NOT EXISTS experiment_runs (
 CREATE INDEX IF NOT EXISTS idx_experiment_runs_experiment
     ON experiment_runs(experiment_id, created_at DESC);
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_one_active_experiment_run
+    ON experiment_runs(experiment_id) WHERE status IN ('queued', 'running');
+
 CREATE TABLE IF NOT EXISTS experiment_artifacts (
     id TEXT PRIMARY KEY,
     run_id TEXT NOT NULL,
