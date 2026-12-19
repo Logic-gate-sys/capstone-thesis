@@ -10,7 +10,7 @@ Legend: **Implemented** = working code path exists; **Partial** = supporting pie
 | Model download | Partial | Download a snapshot, report progress, checksum files, request cancellation. | Verify metadata; recover partial files; inspect files and disk usage. |
 | Model registry | Partial | SQLite stores downloaded model records. | Register local checkpoints; inspect architecture, license, and variants. |
 | Dataset registration | Implemented | Register local image folders, CSV/JSON/JSONL manifests, and Hub datasets. | Browse records/previews; edit source config; remove registry entries/cache safely. |
-| Dataset validation | Partial | Inspect records, labels, image paths, splits, source revision, and fingerprint. | Duplicate/leakage checks, class-balance warnings, immutable materialized splits, validation reports. |
+| Dataset validation and preparation | Partial | Inspect records and fingerprints. A Python worker action now materializes local-folder/manifest records into deterministic train/validation/test JSONL files with label mapping and checksums. | Expose the action through Go/UI, add Hugging Face materialization, and add leakage/class-balance checks. |
 | Experiment configuration | Partial | Save dataset version, split policy, ratios, seed, label mapping, and resize dimensions. | Add model, prompt, runtime, task settings, and a complete immutable manifest. |
 | Job lifecycle | Partial | Worker handles search/download/dataset-inspection; Go streams events. | Durable runs, queued/running/terminal states, logs, retries, cancellation for every stage, recovery. |
 | Baseline inference | Not implemented | No baseline handler is registered in the Python worker. | Model loading, frozen prompt, deterministic inference, predictions, metrics, tests. |
