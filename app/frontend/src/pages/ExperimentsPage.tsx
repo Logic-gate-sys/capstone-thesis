@@ -266,7 +266,8 @@ export function ExperimentsPage() {
                         <button
                           type="button"
                           onClick={() => { setBaselineTarget({ experimentID: experiment.id, preparedRunID: run.id }); setError(null) }}
-                          className="inline-flex h-9 items-center gap-2 rounded-full bg-[#5367d8] px-4 text-[12px] font-bold text-white shadow-[0_5px_12px_rgba(83,103,216,.16)] transition hover:bg-[#465ac8]"
+                          disabled={(runsByExperiment[experiment.id] ?? []).some((candidate) => candidate.status === 'queued' || candidate.status === 'running')}
+                          className="inline-flex h-9 items-center gap-2 rounded-full bg-[#5367d8] px-4 text-[12px] font-bold text-white shadow-[0_5px_12px_rgba(83,103,216,.16)] transition hover:bg-[#465ac8] disabled:cursor-not-allowed disabled:opacity-45"
                         >
                           <Play size={13} /> Run baseline on test split
                         </button>
@@ -299,7 +300,7 @@ export function ExperimentsPage() {
           <div className="mt-6 space-y-4">
             <InfoRow title="Dataset provenance" description="Source revision and fingerprint are stored with each version." />
             <InfoRow title="Split policy" description="Keep native splits or save deterministic stratified ratios and a seed." />
-            <InfoRow title="Preprocessing" description="Record source-label mapping and image dimensions in the prepared manifest for the model processor." />
+            <InfoRow title="Preprocessing" description="Record source-label mapping and image dimensions; the active runtime applies its own vision preprocessing." />
           </div>
           <button type="button" onClick={openCreate} className="mt-7 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#25283a] text-[14px] font-bold text-white">
             Create dataset configuration <ArrowRight size={17} />
