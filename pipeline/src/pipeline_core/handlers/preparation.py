@@ -5,6 +5,9 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
+from datasets import load_dataset
+from PIL import Image
+
 from pipeline_core.handlers.datasets import (
     _image_records,
     _normalize_split,
@@ -15,7 +18,7 @@ from pipeline_core.handlers.datasets import (
 SPLITS = ("train", "validation", "test")
 
 
-def _records(config: dict[str, Any]) -> tuple[list[dict[str, str]], str]:
+def _records(config: dict[str, Any], output_dir: Path) -> tuple[list[dict[str, str]], str]:
     source_type = config.get("source_type")
     source_uri = Path(str(config.get("source_uri") or "")).expanduser().resolve()
     source_config = config.get("dataset_config") or {}
@@ -31,6 +34,77 @@ def _records(config: dict[str, Any]) -> tuple[list[dict[str, str]], str]:
             ],
             _fingerprint(source_records, source_uri),
         )
+
+    if source_type == "huggingface":
+        source_config = config.get("dataset_config") or {}
+        revision = str(config.get("source_revision") or "").strip()
+        if not revision:
+            raise ValueError("Hugging Face dataset preparation requires a pinned source revision.")
+        options: dict[str, Any] = {
+            "revision": revision,
+            "name": source_config.get("subset") or None,
+        }
+        cache_dir = str(source_config.get("cache_dir") or "").strip()
+        if cache_dir:
+            options["cache_dir"] = cache_dir
+        loaded = load_dataset(str(config.get("source_uri") or "").strip(), **options)
+        splits = loaded if isinstance(loaded, dict) else {"train": loaded}
+        if not splits:
+            raise ValueError("Hugging Face dataset has no splits.")
+        first_split = next(iter(splits.values()))
+        features = first_split.features
+        image_column = str(source_config.get("image_column") or "").strip()
+        label_column = str(source_config.get("label_column") or "").strip()
+        if not image_column or image_column not in features:
+            image_column = next(
+                (name for name, feature in features.items() if name in {"image", "img"} or feature.__class__.__name__ == "Image"),
+                "",
+            )
+        if not label_column or label_column not in features:
+            label_column = next(
+                (name for name in ("label", "labels") if name in features),
+                "",
+            )
+        if not image_column or not label_column:
+            raise ValueError("Could not resolve Hugging Face image and label columns; configure them explicitly.")
+        label_feature = features[label_column]
+        image_dir = output_dir / "source_images"
+        image_dir.mkdir(parents=True, exist_ok=True)
+        output: list[dict[str, str]] = []
+        for split_name, split_dataset in sorted(splits.items()):
+            normalized_split = _normalize_split(str(split_name))
+            for index, row in enumerate(split_dataset):
+                image_value = row.get(image_column)
+                if image_value is None:
+                    raise ValueError(f"Hugging Face record {split_name}[{index}] has no image.")
+                if isinstance(image_value, Image.Image):
+                    image = image_value
+                elif isinstance(image_value, dict) and image_value.get("path"):
+                    image = Image.open(image_value["path"])
+                elif isinstance(image_value, dict) and image_value.get("bytes"):
+                    import io
+                    image = Image.open(io.BytesIO(image_value["bytes"]))
+                else:
+                    raise ValueError(f"Hugging Face record {split_name}[{index}] has an unsupported image value.")
+                target = image_dir / f"{normalized_split}-{index:08d}.png"
+                try:
+                    image.convert("RGB").save(target, format="PNG")
+                finally:
+                    image.close()
+                label_value = row.get(label_column)
+                if hasattr(label_feature, "int2str"):
+                    label_value = label_feature.int2str(label_value)
+                if label_value is None or not str(label_value).strip():
+                    raise ValueError(f"Hugging Face record {split_name}[{index}] has no label.")
+                output.append({
+                    "image": str(target.resolve()),
+                    "label": str(label_value).strip(),
+                    "split": normalized_split,
+                })
+        fingerprint = hashlib.sha256(
+            f"{config.get('source_uri', '').strip()}\\0{revision}\\0{source_config.get('subset', '')}".encode()
+        ).hexdigest()
+        return output, fingerprint
 
     if source_type == "manifest":
         if not source_uri.is_file():
@@ -119,7 +193,12 @@ def _checksum(path: Path) -> str:
 
 
 def prepare_dataset(config: dict[str, Any]) -> dict[str, Any]:
-    records, source_fingerprint = _records(config)
+    output_dir_value = str(config.get("output_dir") or "").strip()
+    if not output_dir_value:
+        raise ValueError("An output directory is required.")
+    output_dir = Path(output_dir_value).expanduser().resolve()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    records, source_fingerprint = _records(config, output_dir)
     expected_fingerprint = str(config.get("expected_fingerprint") or "")
     if expected_fingerprint and source_fingerprint != expected_fingerprint:
         raise ValueError(
@@ -155,11 +234,6 @@ def prepare_dataset(config: dict[str, Any]) -> dict[str, Any]:
     missing = [label for label in labels if not str(label_mapping.get(label, "")).strip()]
     if missing:
         raise ValueError(f"Missing label mapping for: {', '.join(missing)}.")
-
-    output_dir = Path(str(config.get("output_dir") or "")).expanduser().resolve()
-    if not str(config.get("output_dir") or "").strip():
-        raise ValueError("An output directory is required.")
-    output_dir.mkdir(parents=True, exist_ok=True)
 
     artifacts = []
     split_counts = {}
