@@ -7,7 +7,7 @@ from threading import Event
 from typing import Any
 
 # Import modular handlers
-from pipeline_core.handlers import datasets, models
+from pipeline_core.handlers import datasets, models, preparation
 
 _emit_lock = threading.Lock()
 
@@ -25,6 +25,7 @@ ACTION_HANDLERS: dict[str, Callable] = {
     "search_models": models.handle_search,
     "download_model": models.handle_download,
     "inspect_dataset": datasets.handle_inspect_dataset,
+    "prepare_dataset": preparation.handle_prepare_dataset,
 }
 
 
