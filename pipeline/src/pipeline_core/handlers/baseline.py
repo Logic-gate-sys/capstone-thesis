@@ -103,10 +103,13 @@ def _parse_prediction(content: str, allowed_labels: set[str]) -> tuple[str | Non
 def run_baseline(config: dict[str, Any], emit_fn: Callable[..., None] | None = None, job_id: str = "") -> dict[str, Any]:
     endpoint = str(config.get("endpoint") or "").strip()
     test_manifest = Path(str(config.get("test_manifest_path") or "")).expanduser().resolve()
-    output_dir = Path(str(config.get("output_dir") or "")).expanduser().resolve()
+    output_dir_value = str(config.get("output_dir") or "").strip()
     requested_model = str(config.get("model") or "")
     if not endpoint:
         raise ValueError("A llama.cpp OpenAI-compatible API endpoint is required.")
+    if not output_dir_value:
+        raise ValueError("An output directory is required.")
+    output_dir = Path(output_dir_value).expanduser().resolve()
     if not test_manifest.is_file():
         raise ValueError(f"Prepared test split does not exist: {test_manifest}")
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -141,7 +144,7 @@ def run_baseline(config: dict[str, Any], emit_fn: Callable[..., None] | None = N
                 "messages": [{
                     "role": "user",
                     "content": [
-                        {"type": "text", "text": prompt + "\\nAllowed labels: " + ", ".join(sorted(allowed_labels))},
+                        {"type": "text", "text": prompt + "\nAllowed labels: " + ", ".join(sorted(allowed_labels))},
                         {"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{image_data}"}},
                     ],
                 }],
@@ -166,7 +169,7 @@ def run_baseline(config: dict[str, Any], emit_fn: Callable[..., None] | None = N
                 "status": status,
                 "latency_ms": round(latency_ms, 2),
                 "raw_output": raw_output,
-            }, ensure_ascii=False) + "\\n")
+            }, ensure_ascii=False) + "\n")
             output.flush()
             if emit_fn is not None:
                 emit_fn("progress", job_id, phase="baseline_inference",
@@ -192,7 +195,7 @@ def run_baseline(config: dict[str, Any], emit_fn: Callable[..., None] | None = N
         "note": "Predictions only. This stage does not calculate evaluation metrics.",
     }
     summary_path = output_dir / "baseline_manifest.json"
-    summary_path.write_text(json.dumps(summary, indent=2) + "\\n", encoding="utf-8")
+    summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     return {
         "summary": summary,
         "artifacts": [
