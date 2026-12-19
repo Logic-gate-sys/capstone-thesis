@@ -64,7 +64,7 @@ Example completion:
 - `inspect_dataset`
 - `prepare_dataset` — materializes a validated local image folder or CSV/JSON/JSONL manifest into split JSONL files and emits checksummed artifact events.
 
-The Go model service also sends `cancel_download`, which the Python main loop handles. The `prepare_dataset` worker action is currently pipeline-only and is not yet exposed by the desktop UI. Baseline inference, adaptation, conversion, quantization, evaluation, and benchmarking are not registered actions yet.
+The Go model service also sends `cancel_download`, which the Python main loop handles. The `prepare_dataset` action is exposed through the Experiments screen for local folders and manifests; it emits artifact events before its successful completion event. Hugging Face dataset materialization remains pending. Baseline inference, adaptation, conversion, quantization, evaluation, and benchmarking are not registered actions yet.
 
 ## Cancellation
 
