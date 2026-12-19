@@ -46,7 +46,7 @@ The validator resolves the requested revision to a commit SHA and stores that pi
 
 Refreshing creates and validates a new version. Existing experiment configurations continue to reference their original dataset version.
 
-**Important:** dataset validation and dataset preparation are separate operations. The Python worker now has a preparation action for local folders and manifests, but the desktop UI does not expose it yet. Hugging Face dataset materialization is also pending.
+**Important:** dataset validation and dataset preparation are separate operations. The Experiments screen can prepare local folders, manifests, and pinned Hugging Face image datasets. For Hub datasets, preparation downloads/materializes the selected image records into the run's artifact directory using the validated commit revision; the original Hub source is not modified.
 
 ## 4. Experiments
 
