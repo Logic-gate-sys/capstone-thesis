@@ -191,6 +191,9 @@ def prepare_dataset(config: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("Preprocessing dimensions must be between 16 and 4096 pixels.")
 
     summary = {
+        "experiment_id": str(config.get("experiment_id") or ""),
+        "dataset_version_id": str(config.get("dataset_version_id") or ""),
+        "source_revision": str(config.get("source_revision") or ""),
         "split_policy": policy,
         "preprocessing": {
             "resize_width": resize_width,
