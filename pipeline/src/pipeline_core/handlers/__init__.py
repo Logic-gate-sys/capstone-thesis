@@ -1,3 +1,3 @@
-from . import datasets, models, preparation
+from . import baseline, datasets, models, preparation
 
-__all__ = ["datasets", "models", "preparation"]
+__all__ = ["baseline", "datasets", "models", "preparation"]
