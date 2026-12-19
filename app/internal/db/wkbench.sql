@@ -51,3 +51,36 @@ CREATE TABLE IF NOT EXISTS experiments (
 
 CREATE INDEX IF NOT EXISTS idx_experiments_created
     ON experiments(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS experiment_runs (
+    id TEXT PRIMARY KEY,
+    experiment_id TEXT NOT NULL,
+    job_id TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL DEFAULT 'queued',
+    progress REAL NOT NULL DEFAULT 0,
+    phase TEXT NOT NULL DEFAULT 'queued',
+    message TEXT NOT NULL DEFAULT '',
+    output_dir TEXT NOT NULL,
+    error TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    started_at TEXT,
+    completed_at TEXT,
+    FOREIGN KEY(experiment_id) REFERENCES experiments(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_experiment_runs_experiment
+    ON experiment_runs(experiment_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS experiment_artifacts (
+    id TEXT PRIMARY KEY,
+    run_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    path TEXT NOT NULL,
+    checksum TEXT NOT NULL DEFAULT '',
+    record_count INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(run_id) REFERENCES experiment_runs(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_experiment_artifacts_run
+    ON experiment_artifacts(run_id, created_at);
