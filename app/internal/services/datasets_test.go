@@ -136,7 +136,7 @@ func TestPrepareDatasetPersistsRunProgressAndArtifacts(t *testing.T) {
 	}
 	version := store.DatasetVersion{
 		ID: "version-run", DatasetID: dataset.ID, Label: "v1",
-		SourceRevision: "local", ValidationState: store.DatasetReady,
+		SourceRevision: "local", Fingerprint: "fingerprint-run", ValidationState: store.DatasetReady,
 		Config: store.DatasetSourceConfig{ImageColumn: "image", LabelColumn: "label", SplitColumn: "split"},
 		Metadata: store.DatasetMetadata{
 			RecordCount: 2,
