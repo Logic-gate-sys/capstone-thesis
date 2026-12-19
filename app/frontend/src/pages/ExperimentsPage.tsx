@@ -327,7 +327,7 @@ export function ExperimentsPage() {
               </Field>
             </div>
             <div className="mt-5 rounded-[16px] border border-[#e8ebf7] bg-[#f6f7ff] px-4 py-3">
-              <p className="text-[12px] font-semibold leading-5 text-[#59658e]">Images are sent to the endpoint above. Use a trusted local llama.cpp server when working with private research data. Reported confidence is model-generated and is not calibrated.</p>
+              <p className="text-[12px] font-semibold leading-5 text-[#59658e]">Images are sent to the endpoint above. Use a trusted local llama.cpp server when working with private research data. Saved resize/normalization settings are not enforced by this runner; llama.cpp applies the loaded model's vision preprocessing. Reported confidence is model-generated and is not calibrated.</p>
             </div>
             {error && <p role="alert" className="mt-4 rounded-xl border border-[#e5e8ef] bg-[#f7f8fb] px-4 py-3 text-[13px] font-semibold text-[#697187]">{error}</p>}
             <div className="mt-6 flex justify-end gap-2 border-t border-[#edf0f4] pt-5">
