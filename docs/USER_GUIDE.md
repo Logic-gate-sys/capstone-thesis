@@ -46,7 +46,7 @@ The validator resolves the requested revision to a commit SHA and stores that pi
 
 Refreshing creates and validates a new version. Existing experiment configurations continue to reference their original dataset version.
 
-**Important:** validation does not yet materialize immutable train/validation/test files for a training or evaluation runner.
+**Important:** dataset validation and dataset preparation are separate operations. The Python worker now has a preparation action for local folders and manifests, but the desktop UI does not expose it yet. Hugging Face dataset materialization is also pending.
 
 ## 4. Experiments
 
