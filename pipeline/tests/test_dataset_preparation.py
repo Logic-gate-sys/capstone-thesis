@@ -189,3 +189,6 @@ def test_huggingface_preparation_materializes_pinned_image_splits(tmp_path, monk
     assert Path(train["image"]).is_file()
     assert Path(test_row["image"]).is_file()
     assert result["summary"]["source_fingerprint"] == expected
+    image_artifact = next(item for item in result["artifacts"] if item["kind"] == "dataset_source_images")
+    assert image_artifact["record_count"] == 2
+    assert len(image_artifact["checksum"]) == 64
