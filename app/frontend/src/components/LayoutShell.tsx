@@ -12,6 +12,7 @@ const icons = {
   datasets: Database,
   experiments: FlaskConical,
   results: BarChart3,
+  docs: CircleHelp,
 }
 
 export function LayoutShell({ children }: { children: ReactNode }) {
