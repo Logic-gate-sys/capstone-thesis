@@ -16,6 +16,7 @@ func StreamWorkerEvents(
 	eventCh <-chan workers.RawEvent,
 	models *ModelService,
 	datasets *DatasetService,
+	experiments *ExperimentService,
 	emit EmitFunction,
 ) {
 	for {
@@ -46,6 +47,11 @@ func StreamWorkerEvents(
 			if datasets != nil {
 				if err := datasets.ApplyWorkerEvent(eventType, jobID, payload); err != nil {
 					log.Printf("apply dataset event %q for job %q: %v", eventType, jobID, err)
+				}
+			}
+			if experiments != nil {
+				if err := experiments.ApplyWorkerEvent(eventType, jobID, payload); err != nil {
+					log.Printf("apply experiment event %q for job %q: %v", eventType, jobID, err)
 				}
 			}
 			if emit != nil {
