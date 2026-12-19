@@ -109,6 +109,10 @@ func (s *ExperimentService) PrepareDataset(experimentID string) (store.Experimen
 
 	runID, jobID := utils.NewId("run"), utils.NewId("job")
 	outputDir := filepath.Join(s.artifactDir, "experiments", experiment.ID, runID, "dataset")
+	expectedFingerprint := version.Fingerprint
+	if expectedFingerprint == "" {
+		expectedFingerprint = version.Metadata.Fingerprint
+	}
 	run := store.ExperimentRun{
 		ID: runID, ExperimentID: experiment.ID, JobID: jobID,
 		Status: store.RunQueued, Phase: "queued",
@@ -124,7 +128,7 @@ func (s *ExperimentService) PrepareDataset(experimentID string) (store.Experimen
 		Config: map[string]any{
 			"source_type": string(dataset.SourceType),
 			"source_uri": dataset.SourceURI,
-			"expected_fingerprint": version.Fingerprint,
+			"expected_fingerprint": expectedFingerprint,
 			"dataset_config": map[string]any{
 				"image_column": version.Config.ImageColumn,
 				"label_column": version.Config.LabelColumn,
