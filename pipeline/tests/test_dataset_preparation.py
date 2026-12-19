@@ -165,7 +165,7 @@ def test_huggingface_preparation_materializes_pinned_image_splits(tmp_path, monk
 
     monkeypatch.setattr(preparation, "load_dataset", fake_load_dataset)
     revision = "a" * 40
-    expected = sha256(f"org/wounds\\0{revision}\\0default".encode()).hexdigest()
+    expected = sha256(f"org/wounds\0{revision}\0default".encode()).hexdigest()
     output = tmp_path / "prepared"
     result = prepare_dataset({
         "source_type": "huggingface",
