@@ -42,7 +42,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	artifactDir := filepath.Join(filepath.Dir(pipDir), "artifacts")
+	artifactDir := filepath.Join(filepath.Dir(pipDir), "artifact")
 	// setup SQLite database
 	db, err := db.OpenSQLiteDB(pipDir)
 	if err != nil {
