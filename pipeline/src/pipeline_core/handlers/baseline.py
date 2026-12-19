@@ -24,6 +24,8 @@ def _api_url(endpoint: str, resource: str) -> str:
         raise ValueError("Runtime endpoint must be an absolute HTTP(S) URL.")
     if parsed.query or parsed.fragment:
         raise ValueError("Runtime endpoint must not contain a query string or fragment.")
+    if not parsed.path.rstrip("/").endswith("/v1"):
+        raise ValueError("Runtime endpoint must include the OpenAI-compatible /v1 path.")
     return endpoint.rstrip("/") + "/" + resource.lstrip("/")
 
 
@@ -219,6 +221,9 @@ def run_baseline(config: dict[str, Any], emit_fn: Callable[..., None] | None = N
         "preprocessing": {
             "processor": "llama.cpp server vision pipeline",
             "experiment_resize_settings_applied": False,
+            "requested_resize_width": config.get("resize_width"),
+            "requested_resize_height": config.get("resize_height"),
+            "requested_normalize_images": config.get("normalize_images"),
             "note": "Saved resize/normalization settings are metadata only in this baseline runner; the server applies its model-specific vision preprocessing.",
         },
         "confidence_semantics": "Model-reported confidence; not calibrated.",
