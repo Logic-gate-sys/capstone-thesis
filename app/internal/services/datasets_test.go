@@ -2,6 +2,9 @@ package services
 
 import (
 	"database/sql"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"app/internal/store"
@@ -218,6 +221,76 @@ func TestPrepareDatasetPersistsRunProgressAndArtifacts(t *testing.T) {
 	}
 	if recovered.Status != store.RunFailed || recovered.Error == "" {
 		t.Fatalf("interrupted run was not recovered as failed: %#v", recovered)
+	}
+}
+
+
+func TestRunBaselineRequiresPreparedTestSplitAndQueuesDurableRun(t *testing.T) {
+	db := newDatasetServiceTestDB(t)
+	datasetStore := store.NewDataset(db)
+	dataset := store.DatasetRecord{
+		ID: "dataset-baseline", Name: "Wound images", CaseName: "wound-triage",
+		SourceType: store.LocalImageFolder, SourceURI: "/data/wounds",
+	}
+	version := store.DatasetVersion{
+		ID: "version-baseline", DatasetID: dataset.ID, Label: "v1",
+		SourceRevision: "local", Fingerprint: "fingerprint-baseline", ValidationState: store.DatasetReady,
+		Metadata: store.DatasetMetadata{
+			RecordCount: 4,
+			Labels: []store.DatasetLabel{
+				{Name: "healthy", Count: 2}, {Name: "infected", Count: 2},
+			},
+			Fingerprint: "fingerprint-baseline",
+		},
+	}
+	if err := datasetStore.CreateDataset(dataset, version); err != nil {
+		t.Fatal(err)
+	}
+	runStore := store.NewRunStore(db)
+	service := NewExperimentService(datasetStore, runStore, workers.NewWorker(""), t.TempDir())
+	experiment, err := service.CreateExperiment(CreateExperimentRequest{
+		Name: "Baseline inference", CaseName: dataset.CaseName, DatasetVersionID: version.ID,
+		Config: store.ExperimentConfig{
+			SplitPolicy: "stratified", TrainRatio: 0.5, ValidationRatio: 0.25, TestRatio: 0.25,
+			Seed: 7, LabelMapping: map[string]string{"healthy": "negative", "infected": "positive"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("create experiment: %v", err)
+	}
+	prepared, err := service.PrepareDataset(experiment.ID)
+	if err != nil {
+		t.Fatalf("queue preparation: %v", err)
+	}
+	if err := os.MkdirAll(prepared.OutputDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(prepared.OutputDir, "test.jsonl"), []byte("{\"image\":\"/tmp/test.png\",\"label\":\"positive\"}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := runStore.AddArtifact(store.ExperimentArtifact{
+		ID: "dataset-manifest", RunID: prepared.ID, Kind: "dataset_manifest",
+		Path: filepath.Join(prepared.OutputDir, "dataset_manifest.json"), Checksum: "sha256:manifest",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := runStore.CompleteRun(prepared.ID, "Prepared test split."); err != nil {
+		t.Fatal(err)
+	}
+
+	baseline, err := service.RunBaseline(experiment.ID, prepared.ID, "http://127.0.0.1:8082/v1", "")
+	if err != nil {
+		t.Fatalf("queue baseline inference: %v", err)
+	}
+	if baseline.Status != store.RunQueued || baseline.JobID == "" ||
+		!strings.HasSuffix(baseline.OutputDir, filepath.Join(baseline.ID, "baseline")) {
+		t.Fatalf("unexpected baseline run: %#v", baseline)
+	}
+	if _, err := service.RunBaseline(experiment.ID, prepared.ID, "file:///tmp", ""); err == nil {
+		t.Fatal("expected invalid runtime endpoint to be rejected")
+	}
+	if _, err := service.RunBaseline(experiment.ID, baseline.ID, "http://127.0.0.1:8082/v1", ""); err == nil {
+		t.Fatal("expected a baseline run without a dataset manifest to be rejected")
 	}
 }
 
