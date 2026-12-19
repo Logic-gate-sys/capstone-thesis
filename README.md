@@ -76,4 +76,4 @@ The wound-care profile is a research case study, not a medical device or clinica
 
 ## Next engineering priority
 
-Make the core experiment lifecycle real and observable: persist an experiment run, dispatch a validated job manifest, execute a baseline, record predictions/metrics/artifacts, support cancellation and recovery, and show actual results. Add adaptation, conversion, quantization, and benchmarking as explicit pipeline stages with tests and provenance—not as static dashboard values.
+Implement baseline inference for the first supported vision-language model family, consuming the prepared dataset manifests and writing structured predictions with model/dataset/config provenance. Then add evaluation metrics and model adaptation as explicit, tested pipeline stages. The durable run/artifact lifecycle now exists for dataset preparation and should be generalized before adding long-running training jobs.
