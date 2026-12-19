@@ -2,7 +2,7 @@
 
 A local-first desktop workbench for running reproducible experiments with open-weight machine-learning models. The first research profile studies wound-infection triage from photographs; the application is intended to support other image-based research tasks through configurable datasets and task definitions.
 
-> **Project status:** active research prototype. The current desktop application supports model discovery/download, dataset registration/validation, and saving experiment input configurations. It does **not yet** execute the complete adaptation → conversion → quantization → evaluation workflow. The Results screen is not connected to real experiment outputs. See [the capability matrix](docs/CAPABILITIES.md) before relying on any feature.
+> **Project status:** active research prototype. The current desktop application supports model discovery/download, dataset registration/validation, dataset preparation, and zero-shot baseline inference through a separately running llama.cpp OpenAI-compatible vision endpoint. It does **not yet** execute adaptation → conversion → quantization → evaluation. The Results screen is reserved for evaluation reports; baseline predictions are stored as experiment artifacts. See [the capability matrix](docs/CAPABILITIES.md) before relying on any feature.
 
 ## Intended workflow
 
@@ -31,7 +31,7 @@ The workbench should make each stage inspectable and repeatable. It must not imp
 - Prepare local-folder and manifest datasets into deterministic split JSONL artifacts, with persisted run state and checksums.
 - Run Go and Python tests covering portions of the model and dataset workflows.
 
-The experiment screen currently saves configuration only. It does not launch model inference or training.
+The experiment screen saves configurations, prepares datasets, and can launch baseline inference against an already-running llama.cpp server. It does not launch or configure the model server, train models, or calculate evaluation metrics.
 
 ## Architecture
 
@@ -40,7 +40,7 @@ The experiment screen currently saves configuration only. It does not launch mod
 - **Redux Toolkit** holds frontend state.
 - **Go** owns application services, SQLite persistence, filesystem access, and Python process supervision.
 - **Python** provides the model/data execution layer through a newline-delimited JSON (JSONL) worker protocol.
-- **llama.cpp** is the planned local inference and GGUF conversion/quantization runtime.
+- **llama.cpp** is the supported baseline inference runtime through its OpenAI-compatible chat API; conversion and quantization are still planned.
 
 The UI talks to Go; Go supervises Python. The frontend must not call Python directly.
 
@@ -76,4 +76,4 @@ The wound-care profile is a research case study, not a medical device or clinica
 
 ## Next engineering priority
 
-Implement baseline inference for the first supported vision-language model family, consuming the prepared dataset manifests and writing structured predictions with model/dataset/config provenance. Then add evaluation metrics and model adaptation as explicit, tested pipeline stages. The durable run/artifact lifecycle now exists for dataset preparation and should be generalized before adding long-running training jobs.
+Complete the runtime launch/health and cancellation experience for baseline inference, then add evaluation metrics and model adaptation as explicit, tested pipeline stages. The current baseline runner deliberately targets an already-running llama.cpp server so the GGUF model and matching vision projector remain the user's responsibility.
