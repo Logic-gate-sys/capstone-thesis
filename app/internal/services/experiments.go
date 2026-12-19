@@ -1,13 +1,18 @@
 package services
 
 import (
+	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"math"
+	"path/filepath"
 	"strings"
 
+	"app/internal/events"
 	"app/internal/store"
 	"app/internal/utils"
+	"app/internal/workers"
 )
 
 type CreateExperimentRequest struct {
@@ -19,10 +24,23 @@ type CreateExperimentRequest struct {
 
 type ExperimentService struct {
 	datasetStore *store.DatasetStore
+	runStore     *store.RunStore
+	worker       *workers.Worker
+	artifactDir  string
 }
 
-func NewExperimentService(datasetStore *store.DatasetStore) *ExperimentService {
-	return &ExperimentService{datasetStore: datasetStore}
+func NewExperimentService(
+	datasetStore *store.DatasetStore,
+	runStore *store.RunStore,
+	worker *workers.Worker,
+	artifactDir string,
+) *ExperimentService {
+	return &ExperimentService{
+		datasetStore: datasetStore,
+		runStore: runStore,
+		worker: worker,
+		artifactDir: artifactDir,
+	}
 }
 
 func (s *ExperimentService) CreateExperiment(request CreateExperimentRequest) (store.ExperimentRecord, error) {
@@ -59,6 +77,131 @@ func (s *ExperimentService) CreateExperiment(request CreateExperimentRequest) (s
 
 func (s *ExperimentService) ListExperiments() ([]store.ExperimentRecord, error) {
 	return s.datasetStore.ListExperiments()
+}
+
+// PrepareDataset creates a durable run and asks the Python worker to materialize
+// the saved dataset configuration. It does not start model inference or training.
+func (s *ExperimentService) PrepareDataset(experimentID string) (store.ExperimentRun, error) {
+	if s.runStore == nil || s.worker == nil {
+		return store.ExperimentRun{}, errors.New("experiment execution is not configured")
+	}
+	experiment, err := s.datasetStore.GetExperiment(experimentID)
+	if err != nil {
+		return store.ExperimentRun{}, fmt.Errorf("load experiment configuration: %w", err)
+	}
+	dataset, version, err := s.datasetStore.GetDatasetVersion(experiment.DatasetVersionID)
+	if err != nil {
+		return store.ExperimentRun{}, fmt.Errorf("load experiment dataset version: %w", err)
+	}
+	if version.ValidationState != store.DatasetReady {
+		return store.ExperimentRun{}, errors.New("dataset version must pass validation before preparation")
+	}
+	if dataset.SourceType != store.LocalImageFolder && dataset.SourceType != store.ImageManifest {
+		return store.ExperimentRun{}, errors.New("dataset preparation currently supports local image folders and manifests only")
+	}
+	active, err := s.runStore.HasActiveRun(experiment.ID)
+	if err != nil {
+		return store.ExperimentRun{}, fmt.Errorf("check active experiment runs: %w", err)
+	}
+	if active {
+		return store.ExperimentRun{}, errors.New("this experiment already has a run in progress")
+	}
+
+	runID, jobID := utils.NewId("run"), utils.NewId("job")
+	outputDir := filepath.Join(s.artifactDir, "experiments", experiment.ID, runID, "dataset")
+	run := store.ExperimentRun{
+		ID: runID, ExperimentID: experiment.ID, JobID: jobID,
+		Status: store.RunQueued, Phase: "queued",
+		Message: "Dataset preparation is queued.", OutputDir: outputDir,
+	}
+	if err := s.runStore.CreateRun(run); err != nil {
+		return store.ExperimentRun{}, err
+	}
+
+	job := events.JobPayload{
+		JobID: jobID,
+		Action: events.ActionPrepareDataset,
+		Config: map[string]any{
+			"source_type": string(dataset.SourceType),
+			"source_uri": dataset.SourceURI,
+			"dataset_config": map[string]any{
+				"image_column": version.Config.ImageColumn,
+				"label_column": version.Config.LabelColumn,
+				"split_column": version.Config.SplitColumn,
+			},
+			"split_policy": experiment.Config.SplitPolicy,
+			"train_ratio": experiment.Config.TrainRatio,
+			"validation_ratio": experiment.Config.ValidationRatio,
+			"test_ratio": experiment.Config.TestRatio,
+			"seed": experiment.Config.Seed,
+			"label_mapping": experiment.Config.LabelMapping,
+			"output_dir": outputDir,
+		},
+	}
+	if err := s.worker.Enqueue(context.Background(), job); err != nil {
+		failErr := s.runStore.FailRun(run.ID, err.Error())
+		return store.ExperimentRun{}, errors.Join(
+			fmt.Errorf("enqueue dataset preparation: %w", err), failErr,
+		)
+	}
+	return run, nil
+}
+
+func (s *ExperimentService) ListRuns(experimentID string) ([]store.ExperimentRun, error) {
+	if _, err := s.datasetStore.GetExperiment(experimentID); err != nil {
+		return nil, fmt.Errorf("load experiment configuration: %w", err)
+	}
+	return s.runStore.ListRuns(experimentID)
+}
+
+func (s *ExperimentService) ApplyWorkerEvent(eventType, jobID string, payload workers.RawEvent) error {
+	if s.runStore == nil {
+		return nil
+	}
+	run, err := s.runStore.GetRunByJobID(jobID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("find experiment run for worker job: %w", err)
+	}
+
+	switch eventType {
+	case "progress":
+		progress, _ := payload["progress"].(float64)
+		phase, _ := payload["phase"].(string)
+		message, _ := payload["message"].(string)
+		return s.runStore.UpdateProgress(run.ID, phase, message, progress)
+	case "artifact":
+		kind, _ := payload["kind"].(string)
+		path, _ := payload["path"].(string)
+		checksum, _ := payload["checksum"].(string)
+		recordCount, _ := payload["record_count"].(float64)
+		if kind == "" || path == "" || checksum == "" {
+			return errors.New("worker returned an incomplete artifact record")
+		}
+		return s.runStore.AddArtifact(store.ExperimentArtifact{
+			ID: utils.NewId("art"), RunID: run.ID, Kind: kind, Path: path,
+			Checksum: checksum, RecordCount: int(recordCount),
+		})
+	case "complete":
+		status, _ := payload["status"].(string)
+		message, _ := payload["message"].(string)
+		if status != "success" {
+			if message == "" {
+				message = "Dataset preparation did not complete successfully."
+			}
+			return s.runStore.FailRun(run.ID, message)
+		}
+		return s.runStore.CompleteRun(run.ID, message)
+	case "error":
+		message, _ := payload["message"].(string)
+		if message == "" {
+			message = "The worker reported an unspecified error."
+		}
+		return s.runStore.FailRun(run.ID, message)
+	}
+	return nil
 }
 
 func validateExperimentConfig(config *store.ExperimentConfig, metadata store.DatasetMetadata) error {
