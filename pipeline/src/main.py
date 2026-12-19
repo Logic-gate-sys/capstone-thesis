@@ -74,7 +74,7 @@ def main():
 
             if action == "download_model":
                 executor = download_executor
-            elif action == "inspect_dataset":
+            elif action in {"inspect_dataset", "prepare_dataset"}:
                 executor = dataset_executor
             else:
                 executor = search_executor
