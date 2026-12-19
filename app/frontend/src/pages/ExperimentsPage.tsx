@@ -219,7 +219,15 @@ export function ExperimentsPage() {
                     {run.message && <p className="mt-2 text-[12px] leading-5 text-[#697187]">{run.message}</p>}
                     {run.error && <p role="alert" className="mt-2 text-[12px] leading-5 text-[#9a5149]">{run.error}</p>}
                     {(run.artifacts ?? []).length > 0 && (
-                      <p className="mt-2 text-[12px] text-[#697187]">{(run.artifacts ?? []).length} dataset artifacts · checksummed</p>
+                      <div className="mt-3 space-y-2 border-t border-[#e7eaf0] pt-3">
+                        <p className="text-[11px] font-bold uppercase tracking-wide text-[#9299aa]">Generated artifacts</p>
+                        {(run.artifacts ?? []).map((artifact) => (
+                          <div key={artifact.id} className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+                            <span className="font-semibold text-[#4c5366]">{artifact.kind} · {artifact.record_count.toLocaleString()} records</span>
+                            <span className="font-mono text-[#9299aa]">SHA-256 {artifact.checksum.slice(0, 12)}…</span>
+                          </div>
+                        ))}
+                      </div>
                     )}
                   </div>
                 ))}
