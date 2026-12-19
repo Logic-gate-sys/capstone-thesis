@@ -96,8 +96,10 @@ func (s *ExperimentService) PrepareDataset(experimentID string) (store.Experimen
 	if version.ValidationState != store.DatasetReady {
 		return store.ExperimentRun{}, errors.New("dataset version must pass validation before preparation")
 	}
-	if dataset.SourceType != store.LocalImageFolder && dataset.SourceType != store.ImageManifest {
-		return store.ExperimentRun{}, errors.New("dataset preparation currently supports local image folders and manifests only")
+	if dataset.SourceType != store.LocalImageFolder &&
+		dataset.SourceType != store.ImageManifest &&
+		dataset.SourceType != store.HuggingFace {
+		return store.ExperimentRun{}, fmt.Errorf("unsupported dataset source type %q", dataset.SourceType)
 	}
 	active, err := s.runStore.HasActiveRun(experiment.ID)
 	if err != nil {
@@ -136,6 +138,8 @@ func (s *ExperimentService) PrepareDataset(experimentID string) (store.Experimen
 				"image_column": version.Config.ImageColumn,
 				"label_column": version.Config.LabelColumn,
 				"split_column": version.Config.SplitColumn,
+				"subset": version.Config.Subset,
+				"cache_dir": version.Metadata.CachePath,
 			},
 			"split_policy": experiment.Config.SplitPolicy,
 			"train_ratio": experiment.Config.TrainRatio,
