@@ -9,12 +9,13 @@ from pipeline_core.handlers.datasets import (
     _image_records,
     _normalize_split,
     _read_manifest,
+    _fingerprint,
 )
 
 SPLITS = ("train", "validation", "test")
 
 
-def _records(config: dict[str, Any]) -> list[dict[str, str]]:
+def _records(config: dict[str, Any]) -> tuple[list[dict[str, str]], str]:
     source_type = config.get("source_type")
     source_uri = Path(str(config.get("source_uri") or "")).expanduser().resolve()
     source_config = config.get("dataset_config") or {}
@@ -22,10 +23,14 @@ def _records(config: dict[str, Any]) -> list[dict[str, str]]:
     if source_type == "local_folder":
         if not source_uri.is_dir():
             raise ValueError(f"Image folder does not exist: {source_uri}")
-        return [
-            {"image": str(path.resolve()), "label": label, "split": split}
-            for path, label, split in _image_records(source_uri)
-        ]
+        source_records = _image_records(source_uri)
+        return (
+            [
+                {"image": str(path.resolve()), "label": label, "split": split}
+                for path, label, split in source_records
+            ],
+            _fingerprint(source_records, source_uri),
+        )
 
     if source_type == "manifest":
         if not source_uri.is_file():
@@ -43,6 +48,7 @@ def _records(config: dict[str, Any]) -> list[dict[str, str]]:
         if missing:
             raise ValueError(f"Manifest is missing columns: {', '.join(missing)}.")
         output = []
+        source_records = []
         for index, row in enumerate(rows, start=2):
             image_value = row.get(image_column)
             label_value = row.get(label_column)
@@ -57,12 +63,15 @@ def _records(config: dict[str, Any]) -> list[dict[str, str]]:
             if not image_path.is_file():
                 raise ValueError(f"Manifest image does not exist: {image_path}")
             split_value = row.get(split_column) if split_column else ""
+            normalized_split = _normalize_split(str(split_value)) if split_value else ""
+            normalized_label = str(label_value).strip()
             output.append({
                 "image": str(image_path),
-                "label": str(label_value).strip(),
-                "split": _normalize_split(str(split_value)) if split_value else "",
+                "label": normalized_label,
+                "split": normalized_split,
             })
-        return output
+            source_records.append((image_path, normalized_label, normalized_split))
+        return output, _fingerprint(source_records, source_uri.parent)
 
     raise ValueError(
         "Dataset preparation currently supports local image folders and manifests; "
@@ -110,7 +119,12 @@ def _checksum(path: Path) -> str:
 
 
 def prepare_dataset(config: dict[str, Any]) -> dict[str, Any]:
-    records = _records(config)
+    records, source_fingerprint = _records(config)
+    expected_fingerprint = str(config.get("expected_fingerprint") or "")
+    if expected_fingerprint and source_fingerprint != expected_fingerprint:
+        raise ValueError(
+            "Dataset source changed after validation. Refresh and validate a new dataset version before preparing it."
+        )
     if not records:
         raise ValueError("Dataset contains no image records.")
 
@@ -186,6 +200,7 @@ def prepare_dataset(config: dict[str, Any]) -> dict[str, Any]:
         },
         "seed": int(config.get("seed", 42)) if policy == "stratified" else None,
         "record_count": len(records),
+        "source_fingerprint": source_fingerprint,
         "split_counts": split_counts,
         "labels": labels,
         "label_mapping": {label: str(label_mapping[label]).strip() for label in labels},
