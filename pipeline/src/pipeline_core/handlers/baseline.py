@@ -168,7 +168,7 @@ def run_baseline(config: dict[str, Any], emit_fn: Callable[..., None] | None = N
                         "messages": [{
                             "role": "user",
                             "content": [
-                                {"type": "text", "text": prompt + "\\nAllowed labels: " + ", ".join(sorted(allowed_labels))},
+                                {"type": "text", "text": prompt + "\nAllowed labels: " + ", ".join(sorted(allowed_labels))},
                                 {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{image_data}"}},
                             ],
                         }],
@@ -193,7 +193,7 @@ def run_baseline(config: dict[str, Any], emit_fn: Callable[..., None] | None = N
                         "status": status,
                         "latency_ms": round(latency_ms, 2),
                         "raw_output": raw_output,
-                    }, ensure_ascii=False) + "\\n")
+                    }, ensure_ascii=False) + "\n")
                     output.flush()
                     if emit_fn is not None:
                         emit_fn("progress", job_id, phase="baseline_inference",
@@ -240,7 +240,7 @@ def run_baseline(config: dict[str, Any], emit_fn: Callable[..., None] | None = N
         "note": "Predictions only. This stage does not calculate evaluation metrics.",
     }
     summary_path = output_dir / "baseline_manifest.json"
-    summary_path.write_text(json.dumps(summary, indent=2) + "\\n", encoding="utf-8")
+    summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 
     return {
         "summary": summary,
