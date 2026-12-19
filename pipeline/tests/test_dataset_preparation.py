@@ -192,3 +192,6 @@ def test_huggingface_preparation_materializes_pinned_image_splits(tmp_path, monk
     image_artifact = next(item for item in result["artifacts"] if item["kind"] == "dataset_source_images")
     assert image_artifact["record_count"] == 2
     assert len(image_artifact["checksum"]) == 64
+    manifest = json.loads((output / "dataset_manifest.json").read_text())
+    assert manifest["materialized_image_count"] == 2
+    assert manifest["materialized_images_checksum"] == image_artifact["checksum"]
