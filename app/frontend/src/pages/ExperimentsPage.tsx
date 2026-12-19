@@ -237,7 +237,7 @@ export function ExperimentsPage() {
           <div className="mt-6 space-y-4">
             <InfoRow title="Dataset provenance" description="Source revision and fingerprint are stored with each version." />
             <InfoRow title="Split policy" description="Keep native splits or save deterministic stratified ratios and a seed." />
-            <InfoRow title="Preprocessing" description="Persist source-label mapping and image dimensions for a future runner." />
+            <InfoRow title="Preprocessing" description="Record source-label mapping and image dimensions in the prepared manifest for the model processor." />
           </div>
           <button type="button" onClick={openCreate} className="mt-7 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#25283a] text-[14px] font-bold text-white">
             Create dataset configuration <ArrowRight size={17} />
