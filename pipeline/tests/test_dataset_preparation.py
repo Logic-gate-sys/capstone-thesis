@@ -4,7 +4,8 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from pipeline_core.handlers.preparation import prepare_dataset, handle_prepare_dataset
+from pipeline_core.handlers.preparation import prepare_dataset
+from pipeline_core.workers import process_job
 
 
 def _image(path: Path) -> None:
@@ -100,18 +101,20 @@ def test_preparation_rejects_incomplete_label_mapping(tmp_path):
         })
 
 
-def test_handler_emits_artifacts_before_success(tmp_path):
+def test_worker_dispatch_emits_artifacts_before_success(tmp_path, capsys):
     source = tmp_path / "images"
     _image(source / "train" / "healthy" / "one.png")
-    events = []
-    handle_prepare_dataset("prepare-1", {
-        "source_type": "local_folder", "source_uri": str(source),
-        "split_policy": "native", "label_mapping": {"healthy": "healthy"},
-        "output_dir": str(tmp_path / "prepared"),
-    }, lambda event, job_id, **payload: events.append(
-        {"event": event, "job_id": job_id, **payload}
-    ))
+    process_job(json.dumps({
+        "job_id": "prepare-1",
+        "action": "prepare_dataset",
+        "config": {
+            "source_type": "local_folder", "source_uri": str(source),
+            "split_policy": "native", "label_mapping": {"healthy": "healthy"},
+            "output_dir": str(tmp_path / "prepared"),
+        },
+    }))
 
+    events = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
     assert [event["event"] for event in events] == [
         "progress", "artifact", "artifact", "artifact", "artifact", "complete",
     ]
