@@ -1,13 +1,15 @@
 import base64
 import hashlib
+import io
 import json
-import mimetypes
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any, Callable
+
+from PIL import Image
 
 
 DEFAULT_PROMPT = (
@@ -152,15 +154,20 @@ def run_baseline(config: dict[str, Any], emit_fn: Callable[..., None] | None = N
                     true_label = str(row.get("label") or "").strip()
                     if not true_label:
                         raise ValueError(f"Test record {index} has no ground-truth label.")
-                    mime_type = mimetypes.guess_type(image_path.name)[0] or "application/octet-stream"
-                    image_data = base64.b64encode(image_path.read_bytes()).decode("ascii")
+                    try:
+                        with Image.open(image_path) as source_image:
+                            image_buffer = io.BytesIO()
+                            source_image.convert("RGB").save(image_buffer, format="PNG")
+                    except Exception as error:
+                        raise ValueError(f"Cannot prepare test image {image_path}: {error}") from error
+                    image_data = base64.b64encode(image_buffer.getvalue()).decode("ascii")
                     request_payload = {
                         "model": model,
                         "messages": [{
                             "role": "user",
                             "content": [
                                 {"type": "text", "text": prompt + "\\nAllowed labels: " + ", ".join(sorted(allowed_labels))},
-                                {"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{image_data}"}},
+                                {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{image_data}"}},
                             ],
                         }],
                         "temperature": 0,
