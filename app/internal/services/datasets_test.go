@@ -95,7 +95,7 @@ func TestExperimentRequiresMatchingValidatedDatasetConfiguration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	service := NewExperimentService(datasetStore)
+	service := NewExperimentService(datasetStore, nil, nil, "")
 	request := CreateExperimentRequest{
 		Name: "Baseline", CaseName: "wound-triage", DatasetVersionID: version.ID,
 		Config: store.ExperimentConfig{
