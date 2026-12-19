@@ -6,7 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net/url"
+	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"app/internal/events"
@@ -157,6 +160,108 @@ func (s *ExperimentService) PrepareDataset(experimentID string) (store.Experimen
 		failErr := s.runStore.FailRun(run.ID, err.Error())
 		return store.ExperimentRun{}, errors.Join(
 			fmt.Errorf("enqueue dataset preparation: %w", err), failErr,
+		)
+	}
+	return run, nil
+}
+
+// RunBaseline executes zero-shot image classification against a prepared test split
+// through a llama.cpp OpenAI-compatible server. It reuses the durable run store.
+func (s *ExperimentService) RunBaseline(
+	experimentID, preparedRunID, endpoint, model string,
+) (store.ExperimentRun, error) {
+	if s.runStore == nil || s.worker == nil {
+		return store.ExperimentRun{}, errors.New("experiment execution is not configured")
+	}
+	endpoint = strings.TrimSpace(endpoint)
+	parsedEndpoint, err := url.ParseRequestURI(endpoint)
+	if err != nil || (parsedEndpoint.Scheme != "http" && parsedEndpoint.Scheme != "https") || parsedEndpoint.Host == "" || parsedEndpoint.RawQuery != "" || parsedEndpoint.Fragment != "" {
+		return store.ExperimentRun{}, errors.New("runtime endpoint must be an HTTP(S) base URL without query or fragment")
+	}
+	experiment, err := s.datasetStore.GetExperiment(experimentID)
+	if err != nil {
+		return store.ExperimentRun{}, fmt.Errorf("load experiment configuration: %w", err)
+	}
+	runs, err := s.runStore.ListRuns(experiment.ID)
+	if err != nil {
+		return store.ExperimentRun{}, fmt.Errorf("load prepared dataset runs: %w", err)
+	}
+	var preparedRun *store.ExperimentRun
+	for i := range runs {
+		if runs[i].ID == preparedRunID {
+			preparedRun = &runs[i]
+			break
+		}
+	}
+	if preparedRun == nil || preparedRun.Status != store.RunSucceeded {
+		return store.ExperimentRun{}, errors.New("choose a successfully completed dataset preparation run")
+	}
+	hasManifest := false
+	for _, artifact := range preparedRun.Artifacts {
+		if artifact.Kind == "dataset_manifest" {
+			hasManifest = true
+			break
+		}
+	}
+	if !hasManifest {
+		return store.ExperimentRun{}, errors.New("selected run does not contain a prepared dataset manifest")
+	}
+	testManifest := filepath.Join(preparedRun.OutputDir, "test.jsonl")
+	if _, err := os.Stat(testManifest); err != nil {
+		return store.ExperimentRun{}, fmt.Errorf("prepared test split is unavailable: %w", err)
+	}
+	active, err := s.runStore.HasActiveRun(experiment.ID)
+	if err != nil {
+		return store.ExperimentRun{}, fmt.Errorf("check active experiment runs: %w", err)
+	}
+	if active {
+		return store.ExperimentRun{}, errors.New("this experiment already has a run in progress")
+	}
+
+	labels := make([]string, 0, len(experiment.Config.LabelMapping))
+	seen := make(map[string]struct{}, len(experiment.Config.LabelMapping))
+	for _, label := range experiment.Config.LabelMapping {
+		label = strings.TrimSpace(label)
+		if label == "" {
+			continue
+		}
+		if _, ok := seen[label]; !ok {
+			seen[label] = struct{}{}
+			labels = append(labels, label)
+		}
+	}
+	sort.Strings(labels)
+	if len(labels) < 2 {
+		return store.ExperimentRun{}, errors.New("baseline classification requires at least two target labels")
+	}
+
+	runID, jobID := utils.NewId("run"), utils.NewId("job")
+	outputDir := filepath.Join(s.artifactDir, "experiments", experiment.ID, runID, "baseline")
+	run := store.ExperimentRun{
+		ID: runID, ExperimentID: experiment.ID, JobID: jobID,
+		Status: store.RunQueued, Phase: "queued",
+		Message: "Baseline inference is queued.", OutputDir: outputDir,
+	}
+	if err := s.runStore.CreateRun(run); err != nil {
+		return store.ExperimentRun{}, err
+	}
+	job := events.JobPayload{
+		JobID: jobID, Action: events.ActionRunBaseline,
+		Config: map[string]any{
+			"experiment_id": experiment.ID,
+			"dataset_version_id": experiment.DatasetVersionID,
+			"prepared_run_id": preparedRun.ID,
+			"endpoint": endpoint,
+			"model": strings.TrimSpace(model),
+			"labels": labels,
+			"test_manifest_path": testManifest,
+			"output_dir": outputDir,
+		},
+	}
+	if err := s.worker.Enqueue(context.Background(), job); err != nil {
+		failErr := s.runStore.FailRun(run.ID, err.Error())
+		return store.ExperimentRun{}, errors.Join(
+			fmt.Errorf("enqueue baseline inference: %w", err), failErr,
 		)
 	}
 	return run, nil
