@@ -120,3 +120,17 @@ def test_worker_dispatch_emits_artifacts_before_success(tmp_path, capsys):
     ]
     assert events[-1]["job_id"] == "prepare-1"
     assert events[-1]["status"] == "success"
+
+def test_preparation_rejects_source_changed_after_validation(tmp_path):
+    source = tmp_path / "images"
+    _image(source / "healthy" / "one.png")
+
+    with pytest.raises(ValueError, match="Dataset source changed after validation"):
+        prepare_dataset({
+            "source_type": "local_folder",
+            "source_uri": str(source),
+            "expected_fingerprint": "stale-fingerprint",
+            "split_policy": "stratified",
+            "label_mapping": {"healthy": "healthy"},
+            "output_dir": str(tmp_path / "prepared"),
+        })
