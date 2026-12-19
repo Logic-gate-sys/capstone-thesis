@@ -1,4 +1,4 @@
-import { BookOpen, CheckCircle2, CircleAlert, Code2, Database, FlaskConical, Boxes } from 'lucide-react'
+import { BookOpen, CircleAlert, Code2, Database, FlaskConical, Boxes } from 'lucide-react'
 import { PageIntro } from '../components/PageIntro'
 
 const steps = [
