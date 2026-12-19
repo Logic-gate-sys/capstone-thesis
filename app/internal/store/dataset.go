@@ -299,6 +299,19 @@ func (s *DatasetStore) CreateExperiment(experiment ExperimentRecord) error {
 	return nil
 }
 
+func (s *DatasetStore) GetExperiment(experimentID string) (ExperimentRecord, error) {
+	experiments, err := s.ListExperiments()
+	if err != nil {
+		return ExperimentRecord{}, err
+	}
+	for _, experiment := range experiments {
+		if experiment.ID == experimentID {
+			return experiment, nil
+		}
+	}
+	return ExperimentRecord{}, sql.ErrNoRows
+}
+
 func (s *DatasetStore) ListExperiments() ([]ExperimentRecord, error) {
 	rows, err := s.db.Query(
 		`SELECT e.id, e.name, e.case_name, e.dataset_version_id, d.name,
