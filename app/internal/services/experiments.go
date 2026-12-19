@@ -135,6 +135,9 @@ func (s *ExperimentService) PrepareDataset(experimentID string) (store.Experimen
 			"test_ratio": experiment.Config.TestRatio,
 			"seed": experiment.Config.Seed,
 			"label_mapping": experiment.Config.LabelMapping,
+			"resize_width": experiment.Config.ResizeWidth,
+			"resize_height": experiment.Config.ResizeHeight,
+			"normalize_images": experiment.Config.NormalizeImages,
 			"output_dir": outputDir,
 		},
 	}
