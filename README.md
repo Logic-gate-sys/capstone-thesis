@@ -28,6 +28,7 @@ The workbench should make each stage inspectable and repeatable. It must not imp
 - Inspect dataset records, labels, image paths, split metadata, source revision, and fingerprint.
 - Store validated dataset versions.
 - Save experiment input configurations, including split policy, seed, label mapping, and image preprocessing dimensions.
+- Prepare local-folder and manifest datasets into deterministic split JSONL artifacts, with persisted run state and checksums.
 - Run Go and Python tests covering portions of the model and dataset workflows.
 
 The experiment screen currently saves configuration only. It does not launch model inference or training.
