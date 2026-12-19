@@ -69,7 +69,7 @@ Prepared split files are written under the workbench artifact directory in `expe
 
 ## 5. Overview and Results
 
-Until run execution and report generation are implemented, do not treat decorative examples or placeholder metrics as actual measurements. Results must eventually be linked to completed runs; export must only be available when a real report exists.
+Overview displays counts from the local registries. Results currently has an empty state because the workbench does not yet execute model evaluation. Dataset-preparation runs are visible under their experiment configurations, but they are not model-performance results.
 
 ## 6. Research safety
 
