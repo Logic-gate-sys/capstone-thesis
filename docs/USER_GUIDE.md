@@ -63,7 +63,7 @@ The Experiments screen currently saves an input configuration. It does **not** s
 9. Set image resize dimensions and normalization.
 10. Save the configuration.
 
-A saved configuration is not a run and does not produce metrics.
+A saved configuration is not a model-evaluation run and does not produce model metrics. For local image folders and manifests, select **Prepare dataset** on the saved configuration to create deterministic split files. The run panel shows progress, terminal status, and the generated checksummed artifacts. This operation prepares data only; it does not load a model or run inference. Hugging Face dataset preparation is not available yet.
 
 ## 5. Overview and Results
 
