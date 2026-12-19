@@ -148,7 +148,8 @@ func TestPrepareDatasetPersistsRunProgressAndArtifacts(t *testing.T) {
 	if err := datasetStore.CreateDataset(dataset, version); err != nil {
 		t.Fatal(err)
 	}
-	service := NewExperimentService(datasetStore, store.NewRunStore(db), workers.NewWorker(""), t.TempDir())
+	runStore := store.NewRunStore(db)
+	service := NewExperimentService(datasetStore, runStore, workers.NewWorker(""), t.TempDir())
 	experiment, err := service.CreateExperiment(CreateExperimentRequest{
 		Name: "Baseline preparation", CaseName: dataset.CaseName, DatasetVersionID: version.ID,
 		Config: store.ExperimentConfig{
@@ -196,6 +197,27 @@ func TestPrepareDatasetPersistsRunProgressAndArtifacts(t *testing.T) {
 		runs[0].Progress != 1 || len(runs[0].Artifacts) != 1 ||
 		runs[0].Artifacts[0].Checksum != "sha256:test" {
 		t.Fatalf("unexpected persisted run: %#v", runs)
+	}
+
+	interrupted, err := service.PrepareDataset(experiment.ID)
+	if err != nil {
+		t.Fatalf("queue second dataset preparation: %v", err)
+	}
+	if err := runStore.FailInterruptedRuns(); err != nil {
+		t.Fatalf("recover interrupted run: %v", err)
+	}
+	runs, err = service.ListRuns(experiment.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var recovered store.ExperimentRun
+	for _, candidate := range runs {
+		if candidate.ID == interrupted.ID {
+			recovered = candidate
+		}
+	}
+	if recovered.Status != store.RunFailed || recovered.Error == "" {
+		t.Fatalf("interrupted run was not recovered as failed: %#v", recovered)
 	}
 }
 
