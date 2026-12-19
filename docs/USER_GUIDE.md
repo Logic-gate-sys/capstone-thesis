@@ -63,7 +63,9 @@ The Experiments screen currently saves an input configuration. It does **not** s
 9. Set image resize dimensions and normalization.
 10. Save the configuration.
 
-A saved configuration is not a model-evaluation run and does not produce model metrics. Select **Prepare dataset** on the saved configuration to create deterministic split files. The operation supports local image folders, manifests, and pinned Hugging Face image datasets. The run panel shows progress, terminal status, and generated checksummed artifacts. This operation prepares data only; it does not load a model or run inference.
+A saved configuration does not produce model metrics. Select **Prepare dataset** on the saved configuration to create deterministic split files. The operation supports local image folders, manifests, and pinned Hugging Face image datasets. The run panel shows progress, terminal status, and generated checksummed artifacts. After a successful preparation, select **Run baseline on test split** to send the test images to a llama.cpp server exposing an OpenAI-compatible `/v1` API. Enter the API base URL and, optionally, a model ID; when the ID is blank, the worker uses the first model returned by `/v1/models`.
+
+Baseline inference writes per-image predictions and a provenance manifest. It does not calculate evaluation metrics, train the model, or calibrate its confidence scores. Images are sent to the configured endpoint, so use a trusted local server for private research data. GGUF vision support depends on starting llama.cpp with the matching model and vision projector; this workbench action does not launch or configure the server.
 
 Prepared split files are written under the workbench artifact directory in `experiments/<experiment-id>/<run-id>/dataset/`. The manifest records the split policy, seed, label mapping, and requested image preprocessing settings. The original image files are not modified; a model-specific processor must apply image transformations during inference.
 
