@@ -1,15 +1,27 @@
-import { Download } from 'lucide-react'
-import { appConfig } from '../config'
-import { Metric } from '../components/Metric'
+import { AlertCircle, BarChart3 } from 'lucide-react'
 import { PageIntro } from '../components/PageIntro'
 
 export function ResultsPage() {
   return (
     <>
-      <PageIntro eyebrow="EVIDENCE" title="Results" description="Compare variants and understand where the model succeeds or fails." action={<button className="flex h-12 items-center gap-2 rounded-full border border-[#dfe3ea] bg-white px-5 text-[16px] font-bold shadow-[0_6px_16px_rgba(37,40,58,.06)]"><Download size={18} /> Export report</button>} />
-      <section className="rounded-[28px] border border-[#e0e3ea] bg-[linear-gradient(145deg,#fff,#fafbfc)] p-7 shadow-[0_14px_30px_rgba(37,40,58,.09),0_1px_0_rgba(255,255,255,.95)_inset]">
-        <div className="flex items-start justify-between"><div><h2 className="text-[20px] font-bold">Zero-shot baseline</h2><p className="mt-1 text-[14px] font-semibold text-[#9299aa]">{appConfig.model.name} · {appConfig.dataset.name} · {appConfig.study.sampleCount} images</p></div><span className="rounded-full bg-[#f1f3f6] px-3 py-1.5 text-[13px] font-bold">{appConfig.study.modelVariant}</span></div>
-        <div className="mt-6 grid grid-cols-2 gap-4 xl:grid-cols-4">{[...appConfig.metrics, { label: 'Mean latency', value: appConfig.result.latency }].map((metric) => <div key={metric.label} className="rounded-[18px] border border-[#edf0f4] bg-[#fafbfc] p-4"><Metric {...metric} /></div>)}</div>
+      <PageIntro
+        eyebrow="EVIDENCE"
+        title="Results"
+        description="Review metrics, predictions, model comparisons, and benchmark evidence from completed experiment runs."
+      />
+      <section className="rounded-[28px] border border-[#e0e3ea] bg-white p-8 shadow-[0_12px_28px_rgba(37,40,58,.06)]">
+        <div className="mx-auto max-w-xl py-10 text-center">
+          <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-[#f1f3f6] text-[#697187]">
+            <BarChart3 size={25} />
+          </div>
+          <h2 className="mt-5 text-[20px] font-bold">No experiment results yet</h2>
+          <p className="mt-3 text-[14px] leading-6 text-[#697187]">
+            The current workbench can save experiment configurations, but it does not yet execute baseline inference, adaptation, quantization, or evaluation. This page will display results only after those runs are implemented and persisted.
+          </p>
+          <p className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#f7f8fa] px-4 py-2 text-[13px] font-semibold text-[#697187]">
+            <AlertCircle size={15} /> No placeholder metrics are shown as research evidence.
+          </p>
+        </div>
       </section>
     </>
   )

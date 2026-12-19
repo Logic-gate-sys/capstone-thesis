@@ -12,6 +12,7 @@ const icons = {
   datasets: Database,
   experiments: FlaskConical,
   results: BarChart3,
+  docs: CircleHelp,
 }
 
 export function LayoutShell({ children }: { children: ReactNode }) {
@@ -95,7 +96,7 @@ export function LayoutShell({ children }: { children: ReactNode }) {
             </button>
             <div className={`mt-auto flex flex-col gap-2 ${sidebarCollapsed ? 'items-center' : 'w-full px-3'}`}>
               <button title="Settings" className={`${sidebarCollapsed ? 'grid size-12 place-items-center' : 'flex h-12 w-full items-center gap-3 px-3'} rounded-2xl text-[#b4bac8] hover:bg-[#f3f5f8]`}><Settings size={20} strokeWidth={1.7} />{!sidebarCollapsed && <span className="text-[15px] font-bold">Settings</span>}</button>
-              <button title="Help" className={`${sidebarCollapsed ? 'grid size-12 place-items-center' : 'flex h-12 w-full items-center gap-3 px-3'} rounded-2xl text-[#b4bac8] hover:bg-[#f3f5f8]`}><CircleHelp size={20} strokeWidth={1.7} />{!sidebarCollapsed && <span className="text-[15px] font-bold">Help</span>}</button>
+              <button title="Help" onClick={() => dispatch(setView("docs"))} className={`${sidebarCollapsed ? 'grid size-12 place-items-center' : 'flex h-12 w-full items-center gap-3 px-3'} rounded-2xl text-[#b4bac8] hover:bg-[#f3f5f8]`}><CircleHelp size={20} strokeWidth={1.7} />{!sidebarCollapsed && <span className="text-[15px] font-bold">Help</span>}</button>
             </div>
           </aside>
 
