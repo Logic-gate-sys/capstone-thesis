@@ -4,7 +4,8 @@ import { PageIntro } from '../components/PageIntro'
 const steps = [
   { icon: Database, title: 'Register and validate a dataset', detail: 'Use Datasets to add an image folder, a CSV/JSON/JSONL manifest, or a Hugging Face dataset. Wait for validation to finish and check the recorded labels and splits.' },
   { icon: Boxes, title: 'Find and download a model', detail: 'Use Models to search Hugging Face Hub and download a repository revision. A downloaded checkpoint is not automatically a GGUF model and has not yet been evaluated.' },
-  { icon: FlaskConical, title: 'Save an experiment configuration', detail: 'Choose a validated dataset version, split policy, seed, label mapping, and image dimensions. Saving stores inputs only; it does not start a run.' },
+  { icon: FlaskConical, title: 'Save an experiment configuration', detail: 'Choose a validated dataset version, split policy, seed, label mapping, and image dimensions. Saving stores inputs only; it does not start model inference.' },
+  { icon: Database, title: 'Prepare the dataset', detail: 'For a local image folder or manifest, select Prepare dataset on the saved configuration. The workbench writes split JSONL files and a checksummed manifest, then records run progress and artifacts. Hugging Face preparation is not available yet.' },
 ]
 
 export function DocsPage() {
@@ -14,7 +15,7 @@ export function DocsPage() {
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(280px,.8fr)]">
         <section className="rounded-[26px] border border-[#e0e3ea] bg-white p-6 shadow-[0_12px_28px_rgba(37,40,58,.05)] sm:p-7">
           <h2 className="text-[19px] font-bold">Getting started</h2>
-          <p className="mt-2 text-[14px] leading-6 text-[#697187]">The current workflow prepares reproducible inputs. Model execution and evaluation are not yet available in the desktop app.</p>
+          <p className="mt-2 text-[14px] leading-6 text-[#697187]">The current workflow validates datasets, prepares local dataset splits, and records preparation runs. Model inference, adaptation, and evaluation are not yet available in the desktop app.</p>
           <div className="mt-6 space-y-6">
             {steps.map((step, index) => (
               <div key={step.title} className="flex gap-4">
