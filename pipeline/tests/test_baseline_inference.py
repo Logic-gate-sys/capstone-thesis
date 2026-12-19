@@ -145,11 +145,10 @@ def test_baseline_rejects_invalid_endpoint_before_runtime_request(tmp_path, monk
 
 
 def test_baseline_rejects_test_labels_outside_experiment_mapping(tmp_path, monkeypatch):
-    manifest = tmp_path / "test.jsonl"
-    manifest.write_text(json.dumps({
-        "image": str(tmp_path / "missing.png"),
-        "label": "unexpected",
-    }) + "\n", encoding="utf-8")
+    manifest = _prepared_test_split(tmp_path)
+    row = json.loads(manifest.read_text(encoding="utf-8"))
+    row["label"] = "unexpected"
+    manifest.write_text(json.dumps(row) + "\n", encoding="utf-8")
     monkeypatch.setattr(
         baseline.urllib.request, "urlopen",
         lambda *_args, **_kwargs: pytest.fail("invalid labels must fail before runtime calls"),
