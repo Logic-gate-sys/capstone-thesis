@@ -128,6 +128,9 @@ func (s *ExperimentService) PrepareDataset(experimentID string) (store.Experimen
 		Config: map[string]any{
 			"source_type": string(dataset.SourceType),
 			"source_uri": dataset.SourceURI,
+			"experiment_id": experiment.ID,
+			"dataset_version_id": version.ID,
+			"source_revision": version.SourceRevision,
 			"expected_fingerprint": expectedFingerprint,
 			"dataset_config": map[string]any{
 				"image_column": version.Config.ImageColumn,
