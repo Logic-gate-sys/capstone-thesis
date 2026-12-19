@@ -260,6 +260,7 @@ func newDatasetServiceTestDB(t *testing.T) *sql.DB {
 			created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, started_at TEXT,
 			completed_at TEXT
 		);
+		CREATE UNIQUE INDEX idx_one_active_experiment_run ON experiment_runs(experiment_id) WHERE status IN ('queued', 'running');
 		CREATE TABLE experiment_artifacts (
 			id TEXT PRIMARY KEY, run_id TEXT NOT NULL, kind TEXT NOT NULL, path TEXT NOT NULL,
 			checksum TEXT NOT NULL DEFAULT '', record_count INTEGER NOT NULL DEFAULT 0,
