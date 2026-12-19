@@ -7,7 +7,6 @@ const (
 	ActionSearch         Actions = "search_models"
 	ActionCancel         Actions = "cancel_download"
 	ActionInspectDataset Actions = "inspect_dataset"
-	ActionPrepareDataset Actions = "prepare_dataset"
 )
 
 type JobPayload struct {
