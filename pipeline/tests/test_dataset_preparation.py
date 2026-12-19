@@ -140,3 +140,52 @@ def test_preparation_rejects_source_changed_after_validation(tmp_path):
             "label_mapping": {"healthy": "healthy"},
             "output_dir": str(tmp_path / "prepared"),
         })
+
+
+def test_huggingface_preparation_materializes_pinned_image_splits(tmp_path, monkeypatch):
+    from hashlib import sha256
+    from types import SimpleNamespace
+    from pipeline_core.handlers import preparation
+
+    class FakeSplit(list):
+        features = {
+            "image": SimpleNamespace(),
+            "label": SimpleNamespace(int2str=lambda value: {0: "healthy", 1: "infected"}[value]),
+        }
+
+    source_image = Image.new("RGB", (12, 10), "white")
+    loaded = {
+        "train": FakeSplit([{"image": source_image.copy(), "label": 0}]),
+        "test": FakeSplit([{"image": source_image.copy(), "label": 1}]),
+    }
+    calls = []
+    def fake_load_dataset(repo_id, **kwargs):
+        calls.append((repo_id, kwargs))
+        return loaded
+
+    monkeypatch.setattr(preparation, "load_dataset", fake_load_dataset)
+    revision = "a" * 40
+    expected = sha256(f"org/wounds\\0{revision}\\0default".encode()).hexdigest()
+    output = tmp_path / "prepared"
+    result = prepare_dataset({
+        "source_type": "huggingface",
+        "source_uri": "org/wounds",
+        "source_revision": revision,
+        "expected_fingerprint": expected,
+        "dataset_config": {
+            "subset": "default", "image_column": "image", "label_column": "label",
+        },
+        "split_policy": "native",
+        "label_mapping": {"healthy": "negative", "infected": "positive"},
+        "output_dir": str(output),
+    })
+
+    assert calls == [("org/wounds", {"revision": revision, "name": "default"})]
+    assert result["summary"]["split_counts"] == {"train": 1, "validation": 0, "test": 1}
+    train = json.loads((output / "train.jsonl").read_text().strip())
+    test_row = json.loads((output / "test.jsonl").read_text().strip())
+    assert train["label"] == "negative"
+    assert test_row["label"] == "positive"
+    assert Path(train["image"]).is_file()
+    assert Path(test_row["image"]).is_file()
+    assert result["summary"]["source_fingerprint"] == expected
