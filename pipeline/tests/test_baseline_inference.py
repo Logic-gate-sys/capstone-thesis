@@ -55,6 +55,13 @@ def test_baseline_uses_llama_cpp_chat_api_and_writes_predictions(tmp_path, monke
         "endpoint": "http://127.0.0.1:8082/v1",
         "model": "qwen-vl",
         "labels": ["negative", "positive"],
+        "experiment_id": "exp-1",
+        "dataset_version_id": "version-1",
+        "prepared_run_id": "run-prep-1",
+        "source_revision": "dataset-sha",
+        "resize_width": 224,
+        "resize_height": 224,
+        "normalize_images": True,
         "test_manifest_path": str(manifest),
         "output_dir": str(tmp_path / "baseline"),
     }, emit_fn=lambda *args, **kwargs: events.append((args, kwargs)), job_id="run-1")
@@ -70,6 +77,10 @@ def test_baseline_uses_llama_cpp_chat_api_and_writes_predictions(tmp_path, monke
     assert prediction["status"] == "ok"
     assert result["summary"]["prediction_count"] == 1
     assert result["summary"]["valid_prediction_count"] == 1
+    assert result["summary"]["dataset_version_id"] == "version-1"
+    assert result["summary"]["source_revision"] == "dataset-sha"
+    assert result["summary"]["preprocessing"]["experiment_resize_settings_applied"] is False
+    assert result["summary"]["preprocessing"]["requested_resize_width"] == 224
     assert len(result["artifacts"]) == 2
     assert events[-1][0][0] == "progress"
 
@@ -127,6 +138,8 @@ def test_baseline_rejects_invalid_endpoint_before_runtime_request(tmp_path, monk
             "test_manifest_path": str(manifest),
             "output_dir": str(tmp_path / "baseline"),
         })
+    with pytest.raises(ValueError, match="/v1 path"):
+        baseline._api_url("http://127.0.0.1:8082", "models")
 
 
 def test_worker_dispatch_emits_baseline_artifacts_before_success(tmp_path, monkeypatch, capsys):
