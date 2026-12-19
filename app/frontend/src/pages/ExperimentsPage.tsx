@@ -202,7 +202,7 @@ export function ExperimentsPage() {
 
       <div className="mb-5 grid grid-cols-2 gap-3 xl:grid-cols-4">
         <RunSummaryCard label="Configurations" value={experiments.length} detail="Saved experiment designs" accent="slate" />
-        <RunSummaryCard label="Dataset runs" value={runSummary.total} detail="Preparation + inference" accent="blue" />
+        <RunSummaryCard label="Runs" value={runSummary.total} detail="Preparation + inference" accent="blue" />
         <RunSummaryCard label="In progress" value={runSummary.active} detail="Currently processing" accent="amber" />
         <RunSummaryCard label="Completed" value={runSummary.completed} detail={runSummary.failed ? `${runSummary.failed} failed` : "Successful executions"} accent="violet" />
       </div>
