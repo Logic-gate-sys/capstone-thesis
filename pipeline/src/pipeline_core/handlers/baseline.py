@@ -156,6 +156,8 @@ def run_baseline(config: dict[str, Any], emit_fn: Callable[..., None] | None = N
                     true_label = str(row.get("label") or "").strip()
                     if not true_label:
                         raise ValueError(f"Test record {index} has no ground-truth label.")
+                    if true_label not in allowed_labels:
+                        raise ValueError(f"Test record {index} label {true_label!r} is not in the configured target labels.")
                     try:
                         with Image.open(image_path) as source_image:
                             image_buffer = io.BytesIO()
